@@ -1,0 +1,31 @@
+# Core
+fastapi
+uvicorn[standard]
+sqlmodel
+asyncpg
+alembic
+
+# Config / Validation
+pydantic[email]
+pydantic-settings
+python-dotenv
+email-validator
+
+# Auth
+python-jose[cryptography]
+passlib[bcrypt]
+cryptography
+python-multipart
+
+# Async HTTP + Websockets (if you need them)
+httpx
+websockets
+sqlalchemy[asyncio]
+
+langgraph==1.2.22
+langchain-core
+mcp
+tenacity
+pytest
+pytest-asyncio
+fastmcp==4.1.8
