@@ -1,6 +1,6 @@
 from fastapi import APIRouter, status, Depends
 from user.models.user_account_model import UserModel
-from user.schemas.user import UserSchema, UpdateUserSchema, UserResponseSchema, CreateUserShcema
+from user.schemas.user import UserSchema, UpdateUserSchema, UserResponseSchema, CreateUserSchema
 from fastapi.exceptions import HTTPException
 from database import get_session
 from typing import List

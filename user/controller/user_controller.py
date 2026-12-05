@@ -1,11 +1,12 @@
 from sqlalchemy.ext.asyncio.session import AsyncSession
-from user.schemas.user import CreateUserShcema, UpdateUserSchema
+from user.schemas.user import CreateUserSchema, UpdateUserSchema
 from user.models.user_account_model import UserModel
 from sqlmodel import select
 from sqlmodel import text
 from user.services import query_service
 from fastapi import HTTPException, status
 from lib.authentication import hash_password
+from roles.role_model import RoleModel
 
 
 class UserController:
@@ -13,18 +14,18 @@ class UserController:
     async def index(self, session:AsyncSession):
         statement = query_service.all_users_query
         result = await session.execute(statement=statement)
-        return result.all()
+        return result.scalars().all()
     
     
 
     async def show(self, user_id:int, session:AsyncSession):
         statement = query_service.get_user_by_id_single_query(user_id)
         result = await session.execute(statement=statement)
-        return result.first()
+        return result.scalars().first()
 
 
 
-    async def store(self, user_data:CreateUserShcema, session:AsyncSession):
+    async def store(self, user_data:CreateUserSchema, session:AsyncSession):
         user_data_dict = user_data.model_dump()
         confirm_password = user_data_dict["password"] == user_data_dict["password_confirmation"]
         if not confirm_password:
@@ -32,10 +33,21 @@ class UserController:
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Password and password confirmation mismatch",
             )
+        role_result = await session.execute(
+            select(RoleModel).where(RoleModel.name == "user")
+        )
+        user_role = role_result.scalar_one_or_none()
+        if user_role is None:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Default 'user' role is not configured",
+            )
+
         user_data_dict["hashed_password"] = hash_password(user_data_dict["password"])
         user_data_dict.pop("password")
         user_data_dict.pop("password_confirmation")
         new_user = UserModel(**user_data_dict)
+        new_user.roles.append(user_role)
         session.add(new_user)
         await session.commit()
         return new_user

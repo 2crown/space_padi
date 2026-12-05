@@ -6,10 +6,12 @@ from typing import cast
 
 import pytest
 from fastapi import HTTPException
+from fastapi.routing import APIRoute
 from fastapi.security import OAuth2PasswordRequestForm
 from jose import jwe, jwt
 from starlette.requests import Request
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import configure_mappers
 
 from lib.authentication import (
     _decode_nextauth_cookie,
@@ -19,9 +21,33 @@ from lib.authentication import (
     get_nextauth_jwt,
     hash_password,
     is_password_hashed,
+    require_admin,
     verify_password,
 )
-from user.routers.auth_router import issue_access_token
+from roles.role_controller import RoleController
+from roles.role_model import RoleModel, role_users
+from roles.role_routes import role_router
+from user.models.user_account_model import UserModel
+from user.controller.user_controller import UserController
+from user.routers.auth_router import issue_access_token, login
+from user.schemas.auth import LoginRequestSchema
+from user.schemas.user import CreateUserSchema
+
+
+@pytest.fixture(autouse=True)
+def configure_application_mappers(monkeypatch):
+    monkeypatch.setenv("NEXT_AUTH_SECRET", "test-nextauth-secret")
+    monkeypatch.setenv("NEXTAUTH_URL", "http://localhost:3000")
+
+    import main  # noqa: F401
+
+    configure_mappers()
+
+
+def test_user_roles_use_the_role_users_association_table():
+    assert UserModel.roles.property.secondary is role_users
+    assert RoleModel.users.property.secondary is role_users
+    assert set(role_users.c.keys()) == {"user_account_id", "role_id"}
 
 
 class FakeResult:
@@ -36,13 +62,124 @@ class FakeSession:
     def __init__(self, value):
         self.value = value
         self.commit_count = 0
+        self.added = []
 
     async def execute(self, statement):
         self.statement = statement
         return FakeResult(self.value)
 
+    def add(self, value):
+        self.added.append(value)
+
     async def commit(self):
         self.commit_count += 1
+
+
+class SequencedFakeSession:
+    def __init__(self, values):
+        self.values = iter(values)
+        self.statements = []
+        self.commit_count = 0
+
+    async def execute(self, statement):
+        self.statements.append(statement)
+        return FakeResult(next(self.values))
+
+    async def commit(self):
+        self.commit_count += 1
+
+
+def test_require_admin_rejects_users_without_admin_role():
+    user = cast(UserModel, SimpleNamespace(id=42))
+
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(
+            require_admin(user, cast(AsyncSession, FakeSession(None)))
+        )
+
+    assert error.value.status_code == 403
+
+
+def test_require_admin_accepts_users_with_admin_role():
+    user = cast(UserModel, SimpleNamespace(id=42))
+
+    result = asyncio.run(
+        require_admin(user, cast(AsyncSession, FakeSession(1)))
+    )
+
+    assert result is user
+
+
+def test_role_mutation_routes_require_admin():
+    mutation_routes = [
+        route
+        for route in role_router.routes
+        if isinstance(route, APIRoute)
+        and (route.methods or set()).intersection({"POST", "PATCH", "PUT"})
+    ]
+
+    assert mutation_routes
+    assert all(
+        any(dependency.call is require_admin for dependency in route.dependant.dependencies)
+        for route in mutation_routes
+    )
+
+
+def test_role_controller_assigns_role_to_existing_user():
+    user = SimpleNamespace(id=42)
+    role = SimpleNamespace(id=2, name="admin")
+    session = SequencedFakeSession([role, user, None])
+
+    result = asyncio.run(
+        RoleController().assign_user_role(
+            user_id=user.id,
+            role_id=role.id,
+            session=cast(AsyncSession, session),
+        )
+    )
+
+    assert result == {"user_id": 42, "role_id": 2, "role_name": "admin"}
+    assert len(session.statements) == 3
+    assert session.commit_count == 1
+
+
+def test_role_controller_rejects_missing_role():
+    session = SequencedFakeSession([None])
+
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(
+            RoleController().assign_user_role(
+                user_id=42,
+                role_id=2,
+                session=cast(AsyncSession, session),
+            )
+        )
+
+    assert error.value.status_code == 404
+    assert error.value.detail == "Role not found"
+    assert len(session.statements) == 1
+    assert session.commit_count == 0
+
+
+def test_new_users_receive_the_user_role():
+    user_role = RoleModel(id=1, name="user")
+    session = FakeSession(user_role)
+    user_data = CreateUserSchema(
+        first_name="New",
+        middle_name=None,
+        last_name="User",
+        email="new-user@example.com",
+        password="secure-password",
+        password_confirmation="secure-password",
+    )
+
+    new_user = asyncio.run(
+        UserController().store(user_data, cast(AsyncSession, session))
+    )
+
+    assert new_user.roles == [user_role]
+    assert session.added == [new_user]
+    assert session.commit_count == 1
 
 
 def _request_with_cookie(cookie_name: str, cookie_value: str) -> Request:
@@ -68,7 +205,9 @@ def test_access_token_requires_a_valid_expiration(monkeypatch):
     monkeypatch.setenv("JWT_SECRET", "test-jwt-secret")
 
     token = create_access_token("42", "user@example.com")
-    assert decode_access_token(token)["sub"] == "42"
+    claims = decode_access_token(token)
+    assert claims["sub"] == "42"
+    assert claims["roles"] == []
 
     expired_token = jwt.encode(
         {"sub": "42", "exp": int(time.time()) - 1},
@@ -97,6 +236,10 @@ def test_token_endpoint_upgrades_legacy_passwords(monkeypatch):
         id=42,
         email="user@example.com",
         hashed_password="legacy-password",
+        roles=[
+            SimpleNamespace(name="tenant"),
+            SimpleNamespace(name="administrator"),
+        ],
     )
     session = FakeSession(user)
 
@@ -111,10 +254,63 @@ def test_token_endpoint_upgrades_legacy_passwords(monkeypatch):
     )
 
     assert response["token_type"] == "bearer"
-    assert decode_access_token(response["access_token"])["sub"] == "42"
+    claims = decode_access_token(response["access_token"])
+    assert claims["sub"] == "42"
+    assert claims["roles"] == ["administrator", "tenant"]
     assert is_password_hashed(user.hashed_password)
     assert verify_password("legacy-password", user.hashed_password)
     assert session.commit_count == 1
+
+
+def test_json_login_returns_role_bearing_access_token(monkeypatch):
+    monkeypatch.setenv("JWT_SECRET", "test-jwt-secret")
+    user = SimpleNamespace(
+        id=42,
+        email="user@example.com",
+        hashed_password=hash_password("correct-password"),
+        roles=[SimpleNamespace(name="tenant")],
+    )
+    session = FakeSession(user)
+
+    response = asyncio.run(
+        login(
+            LoginRequestSchema(
+                email=user.email,
+                password="correct-password",
+            ),
+            cast(AsyncSession, session),
+        )
+    )
+
+    assert response["token_type"] == "bearer"
+    claims = decode_access_token(response["access_token"])
+    assert claims["sub"] == "42"
+    assert claims["roles"] == ["tenant"]
+    assert session.commit_count == 0
+
+
+def test_json_login_rejects_invalid_password(monkeypatch):
+    monkeypatch.setenv("JWT_SECRET", "test-jwt-secret")
+    user = SimpleNamespace(
+        id=42,
+        email="user@example.com",
+        hashed_password=hash_password("correct-password"),
+        roles=[],
+    )
+
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(
+            login(
+                LoginRequestSchema(
+                    email=user.email,
+                    password="incorrect-password",
+                ),
+                cast(AsyncSession, FakeSession(user)),
+            )
+        )
+
+    assert error.value.status_code == 401
+    assert error.value.detail == "Incorrect email or password"
 
 
 def test_nextauth_cookie_and_bearer_token_authenticate_same_user(monkeypatch):

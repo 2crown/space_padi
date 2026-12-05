@@ -53,6 +53,7 @@ from user.models.social_and_personal_preferences_model import (  # noqa: F401
 )
 from user.models.student_user_record_model import StudentUserModel  # noqa: F401
 from user.models.user_account_model import UserModel  # noqa: F401
+from roles.role_model import RoleModel  # noqa: F401
 from user.models.user_address_model import UserAddressModel  # noqa: F401
 from user.models.user_attributes_model import UserAttributesModel  # noqa: F401
 from user.models.user_financial_information_model import UserFinancialInformationModel  # noqa: F401
@@ -61,6 +62,8 @@ from user.models.user_lifestyle_prefrences_model import UserLifestylePreferences
 from user.models.user_personal_info_model import UserPersonalInfoModel  # noqa: F401
 from user.models.user_references_model import UserReferencesModel  # noqa: F401
 from user.models.user_verification_documents import UserVrificatioDocumentModel  # noqa: F401
+from roles.role_model import RoleModel
+
 
 def run_migrations_offline() -> None:
     url = config.get_main_option("sqlalchemy.url")

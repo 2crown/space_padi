@@ -2,7 +2,7 @@ import hmac
 import os
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
-from typing import Any
+from typing import Any, Sequence
 
 from dotenv import load_dotenv
 from fastapi import Depends, HTTPException, Request, status
@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from database import get_session
 from lib.next_auth.next_auth_exceptions import NextAuthJWTException
 from lib.next_auth.nextauth_jwt import NextAuthJWT
+from roles.role_model import RoleModel, role_users
 from user.models.user_account_model import UserModel
 
 load_dotenv()
@@ -66,14 +67,20 @@ def is_password_hashed(stored_password: str) -> bool:
     return password_context.identify(stored_password) is not None
 
 
-def create_access_token(subject: str, email: str) -> str:
+def create_access_token(
+    subject: str,
+    email: str,
+    roles: Sequence[str] = (),
+) -> str:
     now = datetime.now(timezone.utc)
     payload = {
         "sub": subject,
         "email": email,
+        "roles": list(roles),
         "iat": now,
         "exp": now + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES),
     }
+    
     return jwt.encode(payload, get_access_token_secret(), algorithm=JWT_ALGORITHM)
 
 
@@ -137,3 +144,24 @@ async def get_current_user(
     if user is None:
         raise _unauthorized()
     return user
+
+
+async def require_admin(
+    current_user: UserModel = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+) -> UserModel:
+    statement = (
+        select(RoleModel.id)
+        .join(role_users, RoleModel.id == role_users.c.role_id)
+        .where(
+            role_users.c.user_account_id == current_user.id,
+            RoleModel.name == "admin",
+        )
+    )
+    result = await session.execute(statement)
+    if result.scalar_one_or_none() is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Administrator role required",
+        )
+    return current_user

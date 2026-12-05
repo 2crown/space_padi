@@ -12,7 +12,7 @@ class UserSchema(BaseModel):
   
 
 
-class CreateUserShcema(UserSchema):
+class CreateUserSchema(UserSchema):
     password: str = Field(min_length=8, max_length=256)
     password_confirmation: str = Field(min_length=8, max_length=256)
     

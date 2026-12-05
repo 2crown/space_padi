@@ -1,12 +1,13 @@
 from fastapi import APIRouter, status, Depends
-from user.schemas.user import UpdateUserSchema, UserResponseSchema, CreateUserShcema, UserPersonalInfo
+from user.schemas.user import UpdateUserSchema, UserResponseSchema, CreateUserSchema, UserPersonalInfo
 from fastapi.exceptions import HTTPException
 from database import get_session
 from typing import List, Union
 from sqlalchemy.ext.asyncio.session import AsyncSession
 from database import get_session
 from user.controller.user_controller import UserController
-
+from lib.authentication import get_current_user
+from user.models.user_account_model import UserModel
 
 user_router = APIRouter(prefix='/api/users')
 
@@ -14,17 +15,17 @@ controller = UserController()
 
 
 @user_router.get("/", response_model=Union[List[UserResponseSchema], None])
-async def index(session: AsyncSession = Depends(get_session)):
+async def index(session: AsyncSession = Depends(get_session), current_user: UserModel = Depends(get_current_user)):
     users = await controller.index(session=session)
     return users 
 
 @user_router.post("/", status_code=status.HTTP_201_CREATED)
-async def store(user_data:CreateUserShcema, session: AsyncSession = Depends(get_session)):
+async def store(user_data:CreateUserSchema, session: AsyncSession = Depends(get_session), current_user: UserModel = Depends(get_current_user)):
     response = await controller.store(user_data=user_data, session=session)
     return response
 
 @user_router.get("/{user_id}", response_model=UserResponseSchema)
-async def show(user_id: int, session: AsyncSession = Depends(get_session)):
+async def show(user_id: int, session: AsyncSession = Depends(get_session), current_user: UserModel = Depends(get_current_user)):
     user = await controller.show(user_id=user_id, session = session)
     if user is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")

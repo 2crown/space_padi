@@ -22,6 +22,7 @@ if TYPE_CHECKING:
     from user.models.user_personal_info_model import UserPersonalInfoModel
     from user.models.user_references_model import UserReferencesModel
     from user.models.user_verification_documents import UserVrificatioDocumentModel
+    from roles.role_model import RoleModel
 
 
 class UserModel(Base):
@@ -129,4 +130,8 @@ class UserModel(Base):
     comments: Mapped[list["PostCommentModel"]] = relationship(
         back_populates="comment_maker",
         foreign_keys="PostCommentModel.comment_maker_id",
+    )
+    roles: Mapped[list["RoleModel"]] = relationship(
+        secondary="role_users",
+        back_populates="users",
     )
