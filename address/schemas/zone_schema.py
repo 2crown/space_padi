@@ -3,7 +3,11 @@ from datetime import datetime
 from uuid import UUID
 from typing import Optional
 
-
+class ZoneBaseSchema(BaseModel):
+    name: str
+    code: str
+    
+    
 class ZoneSchema(BaseModel):
     id: int 
     public_id: UUID

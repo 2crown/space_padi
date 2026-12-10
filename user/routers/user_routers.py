@@ -7,7 +7,14 @@ from sqlalchemy.ext.asyncio.session import AsyncSession
 from database import get_session
 from user.controller.user_controller import UserController
 from lib.authentication import get_current_user
+
 from user.models.user_account_model import UserModel
+
+from user.schemas.user_address import CreateUserAddressSchema
+from user.schemas.user_profile_schema import ProfileSchema
+from user.schemas.user_lifestyle_preferences import CreateLifestylePreferencesSchema
+
+
 
 user_router = APIRouter(prefix='/api/users')
 
@@ -43,28 +50,48 @@ async def destroy(user_id: int, session: AsyncSession = Depends(get_session)):
     user = await controller.destroy(user_id=user_id, session=session)
 
 
-@user_router.get("/personal_info_all/detials", response_model=List[UserPersonalInfo])
-async def user_address_details_all(session: AsyncSession = Depends(get_session)):
-    user_address_info = await controller.get_user_personal_info_all(session=session)
-    if user_address_info is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
-    return user_address_info
-
-
-@user_router.get("/personal_info/{user_id}", response_model=UserPersonalInfo)
-async def user_address_details_by_id(user_id: int, session: AsyncSession = Depends(get_session)):
-    user_address_info = await controller.get_user_personal_info_by_id(user_id=user_id, session=session)
-    if user_address_info is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
-    return user_address_info
-
-@user_router.get("/search_user_info/{search_string}", response_model=List[UserPersonalInfo])
+@user_router.get("/search/user/info/{search_string}", response_model=List[UserPersonalInfo])
 async def user_address_search_details(search_string:str, session: AsyncSession = Depends(get_session)):
     user_address_info = await controller.get_user_personal_info_search(search_string=search_string, session=session)
     if user_address_info is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
     return user_address_info
 
+@user_router.post('/add/addresses')
+async def storeUserAddress(
+    user_address_data:CreateUserAddressSchema, 
+    current_user:UserModel = Depends(get_current_user), 
+    session:AsyncSession = Depends(get_session)):
+    result = await controller.strore_user_address(
+        user_address_data=user_address_data,
+        current_user=current_user,
+        session=session)
+    return result if result is not None else None
 
+@user_router.post('/add/lifestyle')
+async def storeUserLifestylePreferences(
+    lifestyle_preference_data:CreateLifestylePreferencesSchema, 
+    current_user: UserModel = Depends(get_current_user), 
+    session: AsyncSession = Depends(get_session)):
+    
+    data = await controller.storeUserLifestylePreference(
+        lifestyle_data=lifestyle_preference_data,
+        current_user=current_user,
+        session = session)
+    return data if data is not None else None
+    
+
+@user_router.post("/add/social_info")
+async def storeUserSocialInfo():
+    pass
+    
+
+
+@user_router.get("/details/profile", response_model=ProfileSchema)
+async def profile(current_user:UserModel = Depends(get_current_user), sessions: AsyncSession = Depends(get_session)):
+    data = await controller.profile(current_user=current_user, session=sessions) 
+    
+    return data if data is not None else None
+    
 
 

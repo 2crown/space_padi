@@ -1,0 +1,24 @@
+import Link from "next/link";
+
+export default function Home() {
+  return (
+    <main className="flex min-h-full flex-1 items-center justify-center bg-muted/30 px-4 py-16">
+      <section className="w-full max-w-2xl rounded-2xl border bg-card p-8 shadow-sm sm:p-12">
+        <p className="text-sm font-medium text-primary">Space Padi</p>
+        <h1 className="mt-3 text-3xl font-semibold tracking-tight">
+          Find your next shared space.
+        </h1>
+        <p className="mt-4 max-w-xl text-muted-foreground">
+          Create your profile in a few short steps. Your progress is saved as
+          you go, so you can come back and finish later.
+        </p>
+        <Link
+          className="mt-8 inline-flex h-11 items-center justify-center rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+          href="/onboarding"
+        >
+          Start onboarding
+        </Link>
+      </section>
+    </main>
+  );
+}

@@ -2,7 +2,13 @@ from pydantic import BaseModel, Field
 from datetime import datetime
 from uuid import UUID
 from typing import Optional
+from address.schemas.state_schema import StateResponseSchema, StateBaseSchema
 
+class LocalGovernmentAreaBaseSchema(BaseModel):
+    name:str
+    code: str
+    state:StateBaseSchema
+    
 class LocalGovernmentAreaSchema(BaseModel):
     id: int
     public_id:UUID
@@ -11,6 +17,7 @@ class LocalGovernmentAreaSchema(BaseModel):
     state_id: int
     created_at: datetime
     updated_at: datetime
+    state: StateResponseSchema
 
     
 class LocalGovernmentAreaWithStateSchema(BaseModel):

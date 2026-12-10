@@ -1,8 +1,10 @@
 import asyncio
 import json
 import time
+from datetime import datetime, timezone
 from types import SimpleNamespace
 from typing import cast
+from uuid import uuid4
 
 import pytest
 from fastapi import HTTPException
@@ -201,10 +203,27 @@ def _request_with_cookie(cookie_name: str, cookie_value: str) -> Request:
     )
 
 
+def _request_without_cookies() -> Request:
+    return Request(
+        {
+            "type": "http",
+            "http_version": "1.1",
+            "method": "GET",
+            "scheme": "https",
+            "path": "/",
+            "raw_path": b"/",
+            "query_string": b"",
+            "headers": [],
+            "server": ("test", 443),
+            "client": ("test", 1),
+        }
+    )
+
+
 def test_access_token_requires_a_valid_expiration(monkeypatch):
     monkeypatch.setenv("JWT_SECRET", "test-jwt-secret")
 
-    token = create_access_token("42", "user@example.com")
+    token = create_access_token("42", "user@example.com", token_id=uuid4())
     claims = decode_access_token(token)
     assert claims["sub"] == "42"
     assert claims["roles"] == []
@@ -234,7 +253,13 @@ def test_token_endpoint_upgrades_legacy_passwords(monkeypatch):
     monkeypatch.setenv("JWT_SECRET", "test-jwt-secret")
     user = SimpleNamespace(
         id=42,
+        public_id=uuid4(),
+        first_name="Test",
+        middle_name=None,
+        last_name="User",
         email="user@example.com",
+        created_at=datetime.now(timezone.utc),
+        updated_at=datetime.now(timezone.utc),
         hashed_password="legacy-password",
         roles=[
             SimpleNamespace(name="tenant"),
@@ -249,14 +274,13 @@ def test_token_endpoint_upgrades_legacy_passwords(monkeypatch):
                 username=user.email,
                 password="legacy-password",
             ),
+            _request_without_cookies(),
             cast(AsyncSession, session),
         )
     )
 
-    assert response["token_type"] == "bearer"
-    claims = decode_access_token(response["access_token"])
-    assert claims["sub"] == "42"
-    assert claims["roles"] == ["administrator", "tenant"]
+    assert response is user
+    assert user.active_access_token_id is not None
     assert is_password_hashed(user.hashed_password)
     assert verify_password("legacy-password", user.hashed_password)
     assert session.commit_count == 1
@@ -266,9 +290,18 @@ def test_json_login_returns_role_bearing_access_token(monkeypatch):
     monkeypatch.setenv("JWT_SECRET", "test-jwt-secret")
     user = SimpleNamespace(
         id=42,
+        public_id=uuid4(),
+        first_name="Test",
+        middle_name=None,
+        last_name="User",
         email="user@example.com",
+        created_at=datetime.now(timezone.utc),
+        updated_at=datetime.now(timezone.utc),
         hashed_password=hash_password("correct-password"),
-        roles=[SimpleNamespace(name="tenant")],
+        roles=[
+            SimpleNamespace(name="tenant"),
+            SimpleNamespace(name="administrator"),
+        ],
     )
     session = FakeSession(user)
 
@@ -282,11 +315,59 @@ def test_json_login_returns_role_bearing_access_token(monkeypatch):
         )
     )
 
-    assert response["token_type"] == "bearer"
-    claims = decode_access_token(response["access_token"])
+    assert response.token_type == "bearer"
+    assert response.user.email == user.email
+    assert response.user.roles == ["administrator", "tenant"]
+    assert response.model_dump()["user"]["roles"][0] == "administrator"
+    claims = decode_access_token(response.access_token)
     assert claims["sub"] == "42"
-    assert claims["roles"] == ["tenant"]
-    assert session.commit_count == 0
+    assert claims["roles"] == response.user.roles
+    assert claims["jti"] == str(user.active_access_token_id)
+    assert session.commit_count == 1
+
+
+def test_new_login_invalidates_the_previous_access_token(monkeypatch):
+    monkeypatch.setenv("JWT_SECRET", "test-jwt-secret")
+    user = SimpleNamespace(
+        id=42,
+        public_id=uuid4(),
+        first_name="Test",
+        middle_name=None,
+        last_name="User",
+        email="user@example.com",
+        created_at=datetime.now(timezone.utc),
+        updated_at=datetime.now(timezone.utc),
+        hashed_password=hash_password("correct-password"),
+        roles=[],
+        active_access_token_id=None,
+    )
+    session = cast(AsyncSession, FakeSession(user))
+    credentials = LoginRequestSchema(
+        email=user.email,
+        password="correct-password",
+    )
+
+    first_login = asyncio.run(login(credentials, session))
+    second_login = asyncio.run(login(credentials, session))
+
+    request = _request_without_cookies()
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(
+            get_current_user(
+                request,
+                first_login.access_token,
+                session,
+            )
+        )
+    assert error.value.status_code == 401
+
+    assert asyncio.run(
+        get_current_user(
+            request,
+            second_login.access_token,
+            session,
+        )
+    ) is user
 
 
 def test_json_login_rejects_invalid_password(monkeypatch):
@@ -315,7 +396,8 @@ def test_json_login_rejects_invalid_password(monkeypatch):
 
 def test_nextauth_cookie_and_bearer_token_authenticate_same_user(monkeypatch):
     email = "user@example.com"
-    user = SimpleNamespace(id=42, email=email)
+    token_id = uuid4()
+    user = SimpleNamespace(id=42, email=email, active_access_token_id=token_id)
     session = FakeSession(user)
 
     monkeypatch.setenv("JWT_SECRET", "test-jwt-secret")
@@ -336,7 +418,11 @@ def test_nextauth_cookie_and_bearer_token_authenticate_same_user(monkeypatch):
     bearer_user = asyncio.run(
         get_current_user(
             bearer_request,
-            create_access_token(str(user.id), email),
+            create_access_token(
+                str(user.id),
+                email,
+                token_id=token_id,
+            ),
             cast(AsyncSession, session),
         )
     )

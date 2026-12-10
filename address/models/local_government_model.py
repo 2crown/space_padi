@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
@@ -30,18 +30,21 @@ class LGAModel(Base):
     code: Mapped[str] = mapped_column("code", pg.VARCHAR(225), nullable=False, unique=True)
     name: Mapped[str] = mapped_column("name", pg.VARCHAR(225), nullable=False, unique=True)
     created_at: Mapped[datetime] = mapped_column(
-        "created_at", pg.TIMESTAMP, default=datetime.utcnow
+        "created_at", pg.TIMESTAMP(timezone=True), default=datetime.now(timezone.utc)
     )
     updated_at: Mapped[datetime] = mapped_column(
-        "updated_at", pg.TIMESTAMP, default=datetime.utcnow, onupdate=datetime.utcnow
+        "updated_at", pg.TIMESTAMP(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate= lambda: datetime.now(timezone.utc)
     )
     state_id: Mapped[int] = mapped_column(
         pg.INTEGER,
         ForeignKey("_states.id"),
         nullable=False,
     )
+    
+    
     state: Mapped["StateModel"] = relationship(
         back_populates="local_government_areas", foreign_keys=[state_id]
     )
+    user_address: Mapped["UserAddressModel"] = relationship(back_populates="lga", foreign_keys="UserAddressModel.lga_id")
    
  

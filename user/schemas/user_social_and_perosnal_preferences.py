@@ -18,13 +18,14 @@ class EthnicGroup(BaseModel):
 class Allergy(BaseModel):
     name: str
 
-class UserSocialInfoSchema(BaseModel):
+class UserSocialInfoBaseSchema(BaseModel):
     id: str
-    user_id: str
-    speaks_english: bool = True
-    speaks_nigerian_pidgin: bool
-    other_languages_spoken: Optional[List[OtherLanguages]]
-    social_medial_profile: Optional[List[SocialMediaProfile]]
+    user_account_id: str
+    english_language_level: bool = True
+    can_speak_nigerian_pidgin_english: bool
+    indigenous_languages_spoken: Optional[List[OtherLanguages]]
+    social_medial_profile_link: Optional[List[SocialMediaProfile]]
     religious_preference: Optional[List[Religion]]
     ethnic_group_preference: Optional[List[EthnicGroup]]
+    hobbies: str = Field(max_length=225)
     allergies: Optional[List[Allergy]]

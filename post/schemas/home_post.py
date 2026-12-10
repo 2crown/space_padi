@@ -4,7 +4,7 @@ from post.schemas.post import PostSchema
 
 
 
-class HomePostSchema(BaseModel, PostSchema):
+class HomePostSchema(BaseModel):
     home_type: str
     number_of_bedrooms: int
     number_of_kitchens: int

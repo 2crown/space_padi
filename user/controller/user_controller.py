@@ -8,6 +8,17 @@ from fastapi import HTTPException, status
 from lib.authentication import hash_password
 from roles.role_model import RoleModel
 
+from user.services.user_lifestyle_preference_service import storeUserLifestylePreference
+from user.services.user_address_service import strore_user_address_service
+from user.services.user_profile_service import profile
+
+from user.schemas.user_address import CreateUserAddressSchema
+from user.schemas.user_lifestyle_preferences import CreateLifestylePreferencesSchema
+
+from user.models.user_address_model import UserAddressModel
+from address.models.state_model import StateModel
+from address.models.local_government_model import LGAModel
+from user.models.user_lifestyle_prefrences_model import UserLifestylePreferencesModel
 
 class UserController:
 
@@ -22,8 +33,6 @@ class UserController:
         statement = query_service.get_user_by_id_single_query(user_id)
         result = await session.execute(statement=statement)
         return result.scalars().first()
-
-
 
     async def store(self, user_data:CreateUserSchema, session:AsyncSession):
         user_data_dict = user_data.model_dump()
@@ -74,22 +83,6 @@ class UserController:
         else:
             return None
         
-    async def get_specific_user(self, session: AsyncSession):
-        query = select(text('id FROM user_accounts'))
-     
-        result = await session.execute(query)
-        user = result.scalars().all()
-        return user
-        
-    async def get_user_personal_info_by_id(self, user_id: int, session: AsyncSession):
-        query = query_service.get_user_by_id_query(user_id)
-        result = await session.execute(query)
-        row = result.first()
-        return dict(row._mapping) if row is not None else None
-    
-    async def get_user_personal_info_all(self, session: AsyncSession):
-        result = await session.execute(query_service.all_detailed_address_query)
-        return [dict(row._mapping) for row in result.all()]
     
 
     async def get_user_personal_info_search(
@@ -98,3 +91,38 @@ class UserController:
         query = query_service.detailed_address(search_string)
         result = await session.execute(statement=query)
         return [dict(row._mapping) for row in result.all()]
+    
+    async def strore_user_address(self, 
+                user_address_data:CreateUserAddressSchema, 
+                session:AsyncSession,
+                current_user:UserModel
+                ):
+        data = await strore_user_address_service(
+            user_address_data=user_address_data, 
+            session=session, 
+            current_user=current_user
+            )
+        return data if data is not None else None
+    
+    async def storeUserLifestylePreference(self, 
+                lifestyle_data:CreateLifestylePreferencesSchema, 
+                current_user: UserModel, 
+                session:AsyncSession
+                ):
+        data = await storeUserLifestylePreference(
+            lifestyle_data=lifestyle_data,
+            current_user=current_user,
+            session=session,
+        )
+        
+        return data if data is not None else None
+        
+
+
+
+
+
+    async def profile(self, session:AsyncSession, current_user: UserModel):
+        data = await profile(session=session, current_user=current_user)
+        return data if data is not None else None
+        

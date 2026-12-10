@@ -4,6 +4,8 @@ from database import get_session
 from sqlalchemy.ext.asyncio.session import AsyncSession
 from roles.role_schema import RoleCreate, RoleUpdate
 from lib.authentication import require_admin
+from lib.authentication import get_current_user
+
 
 role_router = APIRouter(prefix="/api/roles", tags=["Roles"])
 

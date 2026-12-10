@@ -23,6 +23,7 @@ if TYPE_CHECKING:
     from user.models.user_references_model import UserReferencesModel
     from user.models.user_verification_documents import UserVrificatioDocumentModel
     from roles.role_model import RoleModel
+    from user.models.indigenous_languages_model import IndigenousLanguagesModel
 
 
 class UserModel(Base):
@@ -44,6 +45,9 @@ class UserModel(Base):
     email: Mapped[str] = mapped_column("email", pg.VARCHAR(225), nullable=False, unique=True, index=True)
     hashed_password: Mapped[Optional[str]] = mapped_column(
         "hashed_password", pg.VARCHAR(225), nullable=True
+    )
+    active_access_token_id: Mapped[Optional[UUID]] = mapped_column(
+        pg.UUID, nullable=True
     )
     created_at: Mapped[datetime] = mapped_column(
         "created_at", pg.TIMESTAMP(timezone=True), default= lambda: datetime.now(timezone.utc)
@@ -134,4 +138,9 @@ class UserModel(Base):
     roles: Mapped[list["RoleModel"]] = relationship(
         secondary="role_users",
         back_populates="users",
+    )
+    
+    indigenous_languages: Mapped[list["IndigenousLanguagesModel"]] = relationship(
+        secondary="user_language_links",
+        back_populates="users"
     )

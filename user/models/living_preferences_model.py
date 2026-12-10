@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
@@ -12,6 +12,11 @@ from base import Base
 if TYPE_CHECKING:
     from user.models.user_account_model import UserModel
 
+
+class PreferredRentPaymentIntervals(str, Enum):
+    monthly ="monthly"
+    annual = "annual"
+    biannual = "biannual"
 
 class FurnishedState(str, Enum):
     furnished = "furnished"
@@ -36,6 +41,11 @@ class UserLivingPreferencesModel(Base):
     preferred_location_or_neighbourhood: Mapped[str] = mapped_column(
         "preferred_location_or_neighbourhood", pg.VARCHAR(225), nullable=True
     )
+    
+    preferred_rent_payment_interval: Mapped[str] = mapped_column(
+        pg.ENUM(PreferredRentPaymentIntervals), nullable=False)
+    
+    
     required_furnished_state: Mapped[str] = mapped_column(
         "required_furnished_state", pg.ENUM(FurnishedState), nullable=False
     )
@@ -49,11 +59,11 @@ class UserLivingPreferencesModel(Base):
         "require_parking_lots", pg.BOOLEAN, nullable=False, default=False
     )
     created_at: Mapped[datetime] = mapped_column(
-        "created_at", pg.TIMESTAMP, default=datetime.utcnow
-    )
+            "created_at", pg.TIMESTAMP(timezone=True), default=lambda: datetime.now(timezone.utc)
+        )
     updated_at: Mapped[datetime] = mapped_column(
-        "updated_at", pg.TIMESTAMP, default=datetime.utcnow, onupdate=datetime.utcnow
-    )
+            "updated_at", pg.TIMESTAMP(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc)
+        )
     user_account_id: Mapped[int] = mapped_column(
         pg.INTEGER,
         ForeignKey("user_accounts.id"),

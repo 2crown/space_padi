@@ -10,6 +10,7 @@ from base import Base
 if TYPE_CHECKING:
     from address.models.local_government_model import LGAModel
     from user.models.user_account_model import UserModel
+    
 
 
 class UserAddressModel(Base):
@@ -44,4 +45,4 @@ class UserAddressModel(Base):
     )
 
     user_account: Mapped["UserModel"] = relationship(back_populates="addresses", foreign_keys=[user_account_id])
-
+    lga: Mapped["LGAModel"] = relationship(back_populates="user_address", foreign_keys=[lga_id])

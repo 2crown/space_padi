@@ -32,6 +32,7 @@ from address.models.zone_model import ZoneModel
 from address.models.post_address import PostAddressModel
 
 from user.models.additional_preferences_model import UserAdditionalPreferencesModel
+from user.models.indigenous_languages_model import IndigenousLanguagesModel
 from roles.role_model import RoleModel
 from user.models.living_preferences_model import UserLivingPreferencesModel
 from user.models.student_user_record_model import StudentUserModel
@@ -41,6 +42,7 @@ from user.models.user_attributes_model import UserAttributesModel
 from user.models.user_financial_information_model import UserFinancialInformationModel
 from user.models.user_images_model import UserImageUrlModel
 from user.models.user_lifestyle_prefrences_model import UserLifestylePreferencesModel
+from user.models.user_onboarding_model import UserOnboardingStateModel
 from user.models.user_personal_info_model import UserPersonalInfoModel
 from user.models.user_references_model import UserReferencesModel
 from user.models.user_verification_documents import UserVrificatioDocumentModel
@@ -55,7 +57,8 @@ from user.routers.user_routers import user_router
 from user.routers.auth_router import auth_router
 from address.routers.zone_router import zone_router
 from address.routers.state_router import state_router
-from user.routers.special_router import spec_router
+from user.routers.user_profile_router import spec_router
+from user.routers.user_onboarding_router import onboarding_router
 from address.routers.lga_router import lga_router
 
 
@@ -91,6 +94,7 @@ app.include_router(auth_router)
 app.include_router(zone_router)
 app.include_router(state_router)
 app.include_router(spec_router)
+app.include_router(onboarding_router)
 app.include_router(lga_router)
 app.include_router(role_router) 
 

@@ -3,6 +3,7 @@ import os
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from typing import Any, Sequence
+from uuid import UUID
 
 from dotenv import load_dotenv
 from fastapi import Depends, HTTPException, Request, status
@@ -21,7 +22,7 @@ from user.models.user_account_model import UserModel
 load_dotenv()
 
 JWT_ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 30
+ACCESS_TOKEN_EXPIRE_MINUTES = 30 * 2 * 24
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/token", auto_error=False)
 password_context = CryptContext(
     schemes=["bcrypt_sha256", "bcrypt"],
@@ -71,16 +72,19 @@ def create_access_token(
     subject: str,
     email: str,
     roles: Sequence[str] = (),
+    *,
+    token_id: UUID,
 ) -> str:
     now = datetime.now(timezone.utc)
     payload = {
         "sub": subject,
         "email": email,
         "roles": list(roles),
+        "jti": str(token_id),
         "iat": now,
         "exp": now + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES),
     }
-    
+
     return jwt.encode(payload, get_access_token_secret(), algorithm=JWT_ALGORITHM)
 
 
@@ -143,6 +147,14 @@ async def get_current_user(
     user = result.scalar_one_or_none()
     if user is None:
         raise _unauthorized()
+    if bearer_token is not None:
+        token_id = claims.get("jti")
+        try:
+            active_token_id = UUID(token_id) if isinstance(token_id, str) else None
+        except ValueError:
+            raise _unauthorized()
+        if active_token_id is None or user.active_access_token_id != active_token_id:
+            raise _unauthorized()
     return user
 
 

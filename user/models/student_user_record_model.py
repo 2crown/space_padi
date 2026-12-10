@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Optional
 from uuid import UUID, uuid4
 
@@ -35,11 +35,11 @@ class StudentUserModel(Base):
         "year_of_study", pg.VARCHAR(225), nullable=False
     )
     created_at: Mapped[datetime] = mapped_column(
-        "created_at", pg.TIMESTAMP, default=datetime.utcnow
-    )
+            "created_at", pg.TIMESTAMP(timezone=True), default=lambda: datetime.now(timezone.utc)
+        )
     updated_at: Mapped[datetime] = mapped_column(
-        "updated_at", pg.TIMESTAMP, default=datetime.utcnow, onupdate=datetime.utcnow
-    )
+            "updated_at", pg.TIMESTAMP(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc)
+        )
     user_account_id: Mapped[int] = mapped_column(
         pg.INTEGER,
         ForeignKey("user_accounts.id"),

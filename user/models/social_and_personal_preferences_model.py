@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
@@ -24,7 +24,7 @@ class ReligiousPreference(str, Enum):
 class EnglishLanguageLevel(str, Enum):
     very_fluent = "very fluent"
     fluent = "fluent"
-    poor = "por"
+    poor = "poor"
     very_poor = "very poor"
 
 
@@ -68,11 +68,11 @@ class UserSocialPersonalPreferencesModel(Base):
         "ethnic_group_preference", pg.VARCHAR(225), nullable=False, default=True
     )
     created_at: Mapped[datetime] = mapped_column(
-        "created_at", pg.TIMESTAMP, default=datetime.utcnow
-    )
+            "created_at", pg.TIMESTAMP(timezone=True), default=lambda: datetime.now(timezone.utc)
+        )
     updated_at: Mapped[datetime] = mapped_column(
-        "updated_at", pg.TIMESTAMP, default=datetime.utcnow, onupdate=datetime.utcnow
-    )
+            "updated_at", pg.TIMESTAMP(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc)
+        )
     user_account_id: Mapped[int] = mapped_column(
         pg.INTEGER,
         ForeignKey("user_accounts.id"),

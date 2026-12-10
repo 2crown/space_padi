@@ -3,7 +3,7 @@ from sqlalchemy import ForeignKey
 from typing import TYPE_CHECKING
 import sqlalchemy.dialects.postgresql as pg
 from uuid import UUID, uuid4
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
 from base import Base
 
@@ -47,9 +47,12 @@ class UserReferencesModel(Base):
     telephone: Mapped[str] = mapped_column('telephone', pg.VARCHAR(225), nullable=False)
     reference_relationship: Mapped[str] = mapped_column('reference_relationship', pg.ENUM(ReferenceRelationship), nullable=False)
     reference_count: Mapped[int] = mapped_column('reference_count', pg.ENUM(RefrenceCount), nullable=False)
-    created_at: Mapped[datetime] = mapped_column('created_at', pg.TIMESTAMP, default=datetime.utcnow)
-    updated_at: Mapped[datetime] = mapped_column('updated_at', pg.TIMESTAMP, default=datetime.utcnow, onupdate=datetime.utcnow)
-
+    created_at: Mapped[datetime] = mapped_column(
+            "created_at", pg.TIMESTAMP(timezone=True), default=lambda: datetime.now(timezone.utc)
+        )
+    updated_at: Mapped[datetime] = mapped_column(
+            "updated_at", pg.TIMESTAMP(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc)
+        )
     # Foreign key column
     user_account_id: Mapped[int] = mapped_column(
         pg.INTEGER,

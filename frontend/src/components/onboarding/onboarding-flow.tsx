@@ -1,0 +1,653 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useEffect, useMemo, useState } from "react";
+import {
+  useForm,
+  type SubmitHandler,
+  type UseFormRegister,
+} from "react-hook-form";
+import { z } from "zod";
+
+import { Button } from "@/components/ui/button";
+import {
+  getStepDefaults,
+  getStepSchema,
+  onboardingFields,
+  onboardingStepTitles,
+  onboardingSteps,
+  type OnboardingField,
+  type OnboardingFormValues,
+  type OnboardingStepId,
+} from "@/lib/onboarding-schema";
+import { clearAccessToken, setAccessToken } from "@/lib/store/auth-slice";
+import {
+  onboardingApi,
+  useGetLocalGovernmentAreasQuery,
+  useGetOnboardingStateQuery,
+  useGetOnboardingStepQuery,
+  useLoginMutation,
+  usePreviousOnboardingStepMutation,
+  useSaveOnboardingStepMutation,
+  useSubmitOnboardingMutation,
+} from "@/lib/store/api";
+import { useAppDispatch, useAppSelector } from "@/lib/store/hooks";
+
+const loginSchema = z.object({
+  email: z.string().email("Enter a valid email address."),
+  password: z.string().min(8, "Password must be at least 8 characters."),
+});
+
+type LoginValues = z.infer<typeof loginSchema>;
+
+function isOnboardingStep(value: string | undefined): value is OnboardingStepId {
+  return onboardingSteps.some((step) => step === value);
+}
+
+function getErrorMessage(error: unknown): string {
+  if (typeof error !== "object" || error === null || !("data" in error)) {
+    return error instanceof Error ? error.message : "The request failed.";
+  }
+
+  const { data } = error;
+  if (typeof data === "string") {
+    return data;
+  }
+  if (typeof data !== "object" || data === null || !("detail" in data)) {
+    return "The request failed. Please try again.";
+  }
+
+  const { detail } = data;
+  if (typeof detail === "string") {
+    return detail;
+  }
+  if (Array.isArray(detail)) {
+    return detail
+      .map((item) =>
+        typeof item === "object" &&
+        item !== null &&
+        "msg" in item &&
+        typeof item.msg === "string"
+          ? item.msg
+          : "Please check the submitted information.",
+      )
+      .join(" ");
+  }
+  if (
+    typeof detail === "object" &&
+    detail !== null &&
+    "message" in detail &&
+    typeof detail.message === "string"
+  ) {
+    return detail.message;
+  }
+  return "The request failed. Please try again.";
+}
+
+function Alert({ children }: { children: string }) {
+  return (
+    <p
+      role="alert"
+      className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+    >
+      {children}
+    </p>
+  );
+}
+
+function LoginForm() {
+  const dispatch = useAppDispatch();
+  const [login, loginResult] = useLoginMutation();
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const {
+    formState: { errors, isSubmitting },
+    handleSubmit,
+    register,
+  } = useForm<LoginValues>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: { email: "", password: "" },
+  });
+
+  const onSubmit: SubmitHandler<LoginValues> = async (credentials) => {
+    setErrorMessage(null);
+    try {
+      const response = await login(credentials).unwrap();
+      window.localStorage.setItem(
+        "space-padi-access-token",
+        response.access_token,
+      );
+      dispatch(setAccessToken(response.access_token));
+    } catch (error: unknown) {
+      setErrorMessage(getErrorMessage(error));
+    }
+  };
+
+  return (
+    <section className="mx-auto w-full max-w-md rounded-2xl border bg-card p-6 shadow-sm sm:p-8">
+      <div className="mb-6">
+        <p className="text-sm font-medium text-primary">Space Padi</p>
+        <h1 className="mt-2 text-2xl font-semibold tracking-tight">
+          Sign in to continue
+        </h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Use the account you registered with to save your profile stages.
+        </p>
+      </div>
+
+      <form className="space-y-5" onSubmit={handleSubmit(onSubmit)} noValidate>
+        <div className="space-y-2">
+          <label className="text-sm font-medium" htmlFor="login-email">
+            Email
+          </label>
+          <input
+            id="login-email"
+            autoComplete="email"
+            type="email"
+            {...register("email")}
+            aria-invalid={Boolean(errors.email)}
+            className="h-11 w-full rounded-lg border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          />
+          {errors.email?.message && (
+            <p className="text-sm text-destructive">{errors.email.message}</p>
+          )}
+        </div>
+
+        <div className="space-y-2">
+          <label className="text-sm font-medium" htmlFor="login-password">
+            Password
+          </label>
+          <input
+            id="login-password"
+            autoComplete="current-password"
+            type="password"
+            {...register("password")}
+            aria-invalid={Boolean(errors.password)}
+            className="h-11 w-full rounded-lg border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          />
+          {errors.password?.message && (
+            <p className="text-sm text-destructive">
+              {errors.password.message}
+            </p>
+          )}
+        </div>
+
+        {errorMessage && <Alert>{errorMessage}</Alert>}
+
+        <Button
+          className="h-11 w-full"
+          type="submit"
+          disabled={isSubmitting || loginResult.isLoading}
+        >
+          {isSubmitting || loginResult.isLoading ? "Signing in..." : "Sign in"}
+        </Button>
+      </form>
+    </section>
+  );
+}
+
+function StageField({
+  field,
+  options,
+  register,
+  error,
+}: {
+  field: OnboardingField;
+  options?: { label: string; value: string }[];
+  register: UseFormRegister<OnboardingFormValues>;
+  error?: string;
+}) {
+  const commonClass =
+    "min-h-11 w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[invalid=true]:border-destructive";
+
+  if (field.type === "checkbox") {
+    return (
+      <div className="space-y-1">
+        <label className="flex min-h-11 items-center gap-3 text-sm">
+          <input
+            type="checkbox"
+            {...register(field.name)}
+            aria-invalid={Boolean(error)}
+            className="size-4 rounded border-input accent-primary"
+          />
+          <span>{field.label}</span>
+        </label>
+        {error && <p className="text-sm text-destructive">{error}</p>}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-2">
+      <label className="text-sm font-medium" htmlFor={`field-${field.name}`}>
+        {field.label}
+        {field.required && <span className="ml-1 text-destructive">*</span>}
+      </label>
+
+      {field.type === "select" ? (
+        <select
+          id={`field-${field.name}`}
+          {...register(
+            field.name,
+            field.name === "lga_id"
+              ? {
+                  setValueAs: (value: string) =>
+                    value === "" ? undefined : Number(value),
+                }
+              : { setValueAs: (value: string) => value || undefined },
+          )}
+          aria-invalid={Boolean(error)}
+          className={commonClass}
+        >
+          <option value="">Select an option</option>
+          {(options ?? field.options ?? []).map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      ) : field.type === "textarea" ? (
+        <textarea
+          id={`field-${field.name}`}
+          rows={4}
+          placeholder={field.placeholder}
+          {...register(field.name)}
+          aria-invalid={Boolean(error)}
+          className={commonClass}
+        />
+      ) : (
+        <input
+          id={`field-${field.name}`}
+          type={field.type}
+          min={field.type === "number" ? 0 : undefined}
+          step={field.type === "number" ? 1 : undefined}
+          placeholder={field.placeholder}
+          {...register(
+            field.name,
+            field.type === "number" ? { valueAsNumber: true } : undefined,
+          )}
+          aria-invalid={Boolean(error)}
+          className={commonClass}
+        />
+      )}
+
+      {error && <p className="text-sm text-destructive">{error}</p>}
+    </div>
+  );
+}
+
+export function OnboardingFlow() {
+  const dispatch = useAppDispatch();
+  const accessToken = useAppSelector((state) => state.auth.accessToken);
+  const [authReady, setAuthReady] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [isSubmitted, setIsSubmitted] = useState(false);
+
+  useEffect(() => {
+    const savedToken = window.localStorage.getItem("space-padi-access-token");
+    if (savedToken) {
+      dispatch(setAccessToken(savedToken));
+    }
+    setAuthReady(true);
+  }, [dispatch]);
+
+  const stateQuery = useGetOnboardingStateQuery(undefined, {
+    skip: !authReady || !accessToken,
+  });
+  const lgaQuery = useGetLocalGovernmentAreasQuery(undefined, {
+    skip: !authReady || !accessToken,
+  });
+  const activeStep = isOnboardingStep(stateQuery.currentData?.current_step)
+    ? stateQuery.currentData.current_step
+    : null;
+  const stepQuery = useGetOnboardingStepQuery(
+    activeStep ?? onboardingSteps[0],
+    { skip: !accessToken || activeStep === null },
+  );
+  const [saveStep, saveStepResult] = useSaveOnboardingStepMutation();
+  const [goPrevious, previousResult] = usePreviousOnboardingStepMutation();
+  const [submitOnboarding, submitResult] = useSubmitOnboardingMutation();
+
+  const schema = useMemo(
+    () => getStepSchema(activeStep ?? onboardingSteps[0]),
+    [activeStep],
+  );
+  const form = useForm<OnboardingFormValues>({
+    resolver: zodResolver(schema),
+    defaultValues: getStepDefaults(activeStep ?? onboardingSteps[0]),
+    mode: "onTouched",
+  });
+
+  useEffect(() => {
+    if (!activeStep || !stepQuery.currentData) {
+      return;
+    }
+    form.reset({
+      ...getStepDefaults(activeStep),
+      ...(stepQuery.currentData.data ?? {}),
+    });
+  }, [activeStep, form.reset, stepQuery.currentData]);
+
+  const signOut = () => {
+    window.localStorage.removeItem("space-padi-access-token");
+    dispatch(clearAccessToken());
+    dispatch(onboardingApi.util.resetApiState());
+    setIsSubmitted(false);
+  };
+
+  const onSave: SubmitHandler<OnboardingFormValues> = async (values) => {
+    if (!activeStep) {
+      return;
+    }
+    setActionError(null);
+    const payload = Object.fromEntries(
+      Object.entries(values)
+        .filter(([, value]) => value !== undefined)
+        .map(([key, value]) => [key, value === "" ? null : value]),
+    );
+
+    try {
+      const updatedState = await saveStep({
+        step: activeStep,
+        data: payload,
+      }).unwrap();
+      dispatch(
+        onboardingApi.util.updateQueryData(
+          "getOnboardingState",
+          undefined,
+          () => updatedState,
+        ),
+      );
+    } catch (error: unknown) {
+      setActionError(getErrorMessage(error));
+    }
+  };
+
+  const handlePrevious = async () => {
+    setActionError(null);
+    try {
+      const updatedState = await goPrevious().unwrap();
+      dispatch(
+        onboardingApi.util.updateQueryData(
+          "getOnboardingState",
+          undefined,
+          () => updatedState,
+        ),
+      );
+    } catch (error: unknown) {
+      setActionError(getErrorMessage(error));
+    }
+  };
+
+  const handleFinalSubmit = async () => {
+    setActionError(null);
+    try {
+      await submitOnboarding().unwrap();
+      setIsSubmitted(true);
+      await stateQuery.refetch();
+    } catch (error: unknown) {
+      setActionError(getErrorMessage(error));
+    }
+  };
+
+  if (!authReady) {
+    return <LoadingPanel message="Preparing your secure session..." />;
+  }
+
+  if (!accessToken) {
+    return <LoginForm />;
+  }
+
+  if (stateQuery.isLoading) {
+    return <LoadingPanel message="Loading your onboarding progress..." />;
+  }
+
+  if (stateQuery.error) {
+    return (
+      <section className="mx-auto w-full max-w-xl space-y-4 rounded-2xl border bg-card p-6 shadow-sm">
+        <h1 className="text-xl font-semibold">Could not load onboarding</h1>
+        <Alert>{getErrorMessage(stateQuery.error)}</Alert>
+        <div className="flex gap-3">
+          <Button onClick={() => void stateQuery.refetch()}>Try again</Button>
+          <Button variant="outline" onClick={signOut}>
+            Sign out
+          </Button>
+        </div>
+      </section>
+    );
+  }
+
+  const state = stateQuery.currentData;
+  if (!state) {
+    return <LoadingPanel message="Loading your onboarding progress..." />;
+  }
+
+  if (state.is_complete || isSubmitted) {
+    return (
+      <section className="mx-auto w-full max-w-xl space-y-4 rounded-2xl border bg-card p-8 text-center shadow-sm">
+        <div className="mx-auto grid size-14 place-items-center rounded-full bg-primary/10 text-2xl text-primary">
+          ✓
+        </div>
+        <h1 className="text-2xl font-semibold">You’re all set</h1>
+        <p className="text-sm text-muted-foreground">
+          Your Space Padi profile onboarding is complete.
+        </p>
+        <Button variant="outline" onClick={signOut}>
+          Sign out
+        </Button>
+      </section>
+    );
+  }
+
+  if (state.can_submit || state.current_step === "ready_to_submit") {
+    return (
+      <section className="mx-auto w-full max-w-xl space-y-6 rounded-2xl border bg-card p-6 shadow-sm sm:p-8">
+        <div>
+          <p className="text-sm font-medium text-primary">Final step</p>
+          <h1 className="mt-2 text-2xl font-semibold">Review and submit</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Your information has been saved. Submit to finish setting up your
+            profile.
+          </p>
+        </div>
+        <ol className="space-y-3">
+          {state.required_steps.map((step) => (
+            <li
+              key={step}
+              className="flex items-center gap-3 rounded-lg bg-muted/50 px-4 py-3 text-sm"
+            >
+              <span className="grid size-6 place-items-center rounded-full bg-primary/10 text-primary">
+                ✓
+              </span>
+              {isOnboardingStep(step) ? onboardingStepTitles[step] : step}
+            </li>
+          ))}
+        </ol>
+        {actionError && <Alert>{actionError}</Alert>}
+        <div className="flex flex-col-reverse justify-between gap-3 sm:flex-row">
+          <Button
+            variant="outline"
+            onClick={() => void handlePrevious()}
+            disabled={previousResult.isLoading || submitResult.isLoading}
+          >
+            Previous
+          </Button>
+          <Button
+            onClick={() => void handleFinalSubmit()}
+            disabled={submitResult.isLoading}
+          >
+            {submitResult.isLoading ? "Submitting..." : "Submit profile"}
+          </Button>
+        </div>
+      </section>
+    );
+  }
+
+  if (!activeStep) {
+    return (
+      <section className="mx-auto w-full max-w-xl space-y-4 rounded-2xl border bg-card p-6 shadow-sm">
+        <h1 className="text-xl font-semibold">Onboarding progress unavailable</h1>
+        <p className="text-sm text-muted-foreground">
+          The API returned an unknown onboarding stage. Refresh the page or sign
+          in again.
+        </p>
+        <Button variant="outline" onClick={signOut}>
+          Sign out
+        </Button>
+      </section>
+    );
+  }
+
+  const stepIndex = state.required_steps.indexOf(activeStep);
+  const fields = onboardingFields[activeStep].map((field) => {
+    if (field.name !== "lga_id") {
+      return field;
+    }
+    return {
+      ...field,
+      options: (lgaQuery.data ?? []).map((lga) => ({
+        label: lga.name,
+        value: String(lga.id),
+      })),
+    };
+  });
+  const fieldErrors = form.formState.errors;
+
+  return (
+    <section className="mx-auto w-full max-w-3xl rounded-2xl border bg-card shadow-sm">
+      <header className="border-b px-6 py-6 sm:px-8">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <p className="text-sm font-medium text-primary">
+              Profile onboarding
+            </p>
+            <h1 className="mt-2 text-2xl font-semibold tracking-tight">
+              {onboardingStepTitles[activeStep]}
+            </h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Your answers are saved as you continue. You can return to
+              previous stages and update them.
+            </p>
+          </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={signOut}
+            aria-label="Sign out"
+          >
+            Sign out
+          </Button>
+        </div>
+
+        <div className="mt-6">
+          <div className="mb-2 flex justify-between text-xs text-muted-foreground">
+            <span>
+              Stage {Math.max(stepIndex + 1, 1)} of {state.required_steps.length}
+            </span>
+            <span>
+              {Math.round(
+                (state.completed_steps.length / state.required_steps.length) *
+                  100,
+              )}
+              % saved
+            </span>
+          </div>
+          <div
+            className="h-2 overflow-hidden rounded-full bg-muted"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={state.required_steps.length}
+            aria-valuenow={Math.max(stepIndex, 0)}
+            aria-label="Onboarding progress"
+          >
+            <div
+              className="h-full rounded-full bg-primary transition-all"
+              style={{
+                width: `${Math.min(
+                  (state.completed_steps.length / state.required_steps.length) *
+                    100,
+                  100,
+                )}%`,
+              }}
+            />
+          </div>
+        </div>
+      </header>
+
+      <form
+        className="space-y-6 px-6 py-6 sm:px-8"
+        onSubmit={form.handleSubmit(onSave)}
+        noValidate
+      >
+        {stepQuery.isLoading ? (
+          <LoadingPanel message="Loading saved answers..." />
+        ) : stepQuery.error ? (
+          <Alert>{getErrorMessage(stepQuery.error)}</Alert>
+        ) : activeStep === "personal_address" && lgaQuery.isError ? (
+          <Alert>
+            {`Could not load local government areas: ${getErrorMessage(lgaQuery.error)}`}
+          </Alert>
+        ) : (
+          <div className="grid gap-5 sm:grid-cols-2">
+            {fields.map((field) => {
+              const error = fieldErrors[field.name]?.message;
+              const errorText = typeof error === "string" ? error : undefined;
+              return (
+                <div
+                  key={field.name}
+                  className={
+                    field.type === "textarea" ||
+                    field.type === "checkbox" ||
+                    field.name === "lga_id"
+                      ? "sm:col-span-2"
+                      : undefined
+                  }
+                >
+                  <StageField
+                    field={field}
+                    register={form.register}
+                    error={errorText}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {actionError && <Alert>{actionError}</Alert>}
+
+        <div className="flex flex-col-reverse justify-between gap-3 border-t pt-5 sm:flex-row">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void handlePrevious()}
+            disabled={
+              stepIndex <= 0 ||
+              previousResult.isLoading ||
+              saveStepResult.isLoading
+            }
+          >
+            Previous
+          </Button>
+          <Button
+            type="submit"
+            disabled={
+              saveStepResult.isLoading ||
+              stepQuery.isLoading ||
+              (activeStep === "personal_address" && lgaQuery.isError)
+            }
+          >
+            {saveStepResult.isLoading ? "Saving..." : "Save and continue"}
+          </Button>
+        </div>
+      </form>
+    </section>
+  );
+}
+
+function LoadingPanel({ message }: { message: string }) {
+  return (
+    <div className="mx-auto w-full max-w-3xl rounded-2xl border bg-card p-8 text-center text-sm text-muted-foreground shadow-sm">
+      {message}
+    </div>
+  );
+}

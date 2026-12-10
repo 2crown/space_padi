@@ -4,6 +4,13 @@ from address.schemas.zone_schema import ZoneSchema
 from uuid import UUID
 from typing import Optional
 
+from address.schemas.zone_schema import ZoneBaseSchema
+
+class StateBaseSchema(BaseModel):
+    name: str
+    code: str
+    zone: ZoneBaseSchema
+
 class StateSchema(BaseModel):
     id: int
     public_id: UUID

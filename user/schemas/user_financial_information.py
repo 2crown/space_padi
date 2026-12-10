@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from datetime import date
+from datetime import datetime
 from typing import Literal
 
 annual_rent_budget_range = Literal[
@@ -24,8 +24,8 @@ class UserFinancialInformation(BaseModel):
     user_id: str
     employment_status: employment_status
     annual_rent_budget_range: annual_rent_budget_range
-    created_at: date
-    updated_at: date
-    deleted_at: date
+    created_at: datetime
+    updated_at: datetime
+    deleted_at: datetime
     user_account_id: int
 

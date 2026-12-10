@@ -47,6 +47,7 @@ from post.models.post_image_model import PostImageUrlModel  # noqa: F401
 from post.models.post_model import PostModel  # noqa: F401
 from post.models.post_type_model import PostTypesModel  # noqa: F401
 from user.models.additional_preferences_model import UserAdditionalPreferencesModel  # noqa: F401
+from user.models.indigenous_languages_model import IndigenousLanguagesModel  # noqa: F401
 from user.models.living_preferences_model import UserLivingPreferencesModel  # noqa: F401
 from user.models.social_and_personal_preferences_model import (  # noqa: F401
     UserSocialPersonalPreferencesModel,
@@ -59,6 +60,7 @@ from user.models.user_attributes_model import UserAttributesModel  # noqa: F401
 from user.models.user_financial_information_model import UserFinancialInformationModel  # noqa: F401
 from user.models.user_images_model import UserImageUrlModel  # noqa: F401
 from user.models.user_lifestyle_prefrences_model import UserLifestylePreferencesModel  # noqa: F401
+from user.models.user_onboarding_model import UserOnboardingStateModel  # noqa: F401
 from user.models.user_personal_info_model import UserPersonalInfoModel  # noqa: F401
 from user.models.user_references_model import UserReferencesModel  # noqa: F401
 from user.models.user_verification_documents import UserVrificatioDocumentModel  # noqa: F401

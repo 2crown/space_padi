@@ -2,6 +2,7 @@ from pydantic import BaseModel, EmailStr, Field
 from typing import Optional
 from datetime import datetime, date
 from uuid import UUID
+from user.schemas.user_address import UserAddressResponse
 
 
 class UserSchema(BaseModel):
@@ -41,7 +42,6 @@ class UserPersonalInfo(UserSchema):
     DOB: date
     telephone: str 
     street: str
-    city: str
-    lga_name: str
-    state_name: str
-    zone_name: str
+    addresses: Optional[list[UserAddressResponse]]
+    
+   

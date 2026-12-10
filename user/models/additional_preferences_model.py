@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
@@ -61,13 +61,13 @@ class UserAdditionalPreferencesModel(Base):
         nullable=False,
     )
     shared_space_expectations: Mapped[str] = mapped_column(
-        "shared_space_expectation", pg.TEXT(), nullable=True
+        "shared_space_expectations", pg.TEXT(), nullable=True
     )
     created_at: Mapped[datetime] = mapped_column(
-        "created_at", pg.TIMESTAMP, default=datetime.utcnow
+        "created_at", pg.TIMESTAMP(timezone=True), default=lambda: datetime.now(timezone.utc)
     )
     updated_at: Mapped[datetime] = mapped_column(
-        "updated_at", pg.TIMESTAMP, default=datetime.utcnow, onupdate=datetime.utcnow
+        "updated_at", pg.TIMESTAMP(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc)
     )
     user_account_id: Mapped[int] = mapped_column(
         pg.INTEGER,

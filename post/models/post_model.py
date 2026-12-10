@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Optional
 from uuid import UUID, uuid4
 
@@ -39,7 +39,7 @@ class PostModel(Base):
         "description", pg.VARCHAR(225), nullable=False
     )
     max_co_renter: Mapped[int] = mapped_column(
-        "max_co_renter", pg.NUMERIC, nullable=False
+        "max_co_renter", pg.NUMERIC, nullable=False, default =1
     )
     rent: Mapped[int] = mapped_column("rent", pg.BIGINT, nullable=False)
     caution_fee: Mapped[int] = mapped_column(
@@ -54,10 +54,10 @@ class PostModel(Base):
         ),
     )
     created_at: Mapped[datetime] = mapped_column(
-        "created_at", pg.TIMESTAMP, default=datetime.utcnow
+        "created_at", pg.TIMESTAMP(timezone=True), default=lambda: datetime.now(timezone.utc)
     )
     updated_at: Mapped[datetime] = mapped_column(
-        "updated_at", pg.TIMESTAMP, default=datetime.utcnow, onupdate=datetime.utcnow
+        "updated_at", pg.TIMESTAMP(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc)
     )
     post_maker_id: Mapped[int] = mapped_column(
         pg.INTEGER,
@@ -70,6 +70,8 @@ class PostModel(Base):
         ForeignKey("post_types.id"),
         nullable=False,
     )
+    
+    #Relationships 
     post_maker: Mapped["UserModel"] = relationship(back_populates="posts", foreign_keys=[post_maker_id])
     post_type: Mapped["PostTypesModel"] = relationship(back_populates="posts", foreign_keys=[post_type_id])
     images: Mapped[list["PostImageUrlModel"]] = relationship(

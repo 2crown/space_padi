@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 class PostImageUrlModel(Base):
     __tablename__ = "post_image_urls"
-    __table_args__ = {"extend_existing": True}
+ 
 
     id: Mapped[int] = mapped_column(
         pg.INTEGER,
@@ -34,16 +34,18 @@ class PostImageUrlModel(Base):
         "image_url", pg.VARCHAR(225), nullable=False
     )
     created_at: Mapped[datetime] = mapped_column(
-        "created_at", pg.TIMESTAMP, default=datetime.utcnow
+        "created_at", pg.TIMESTAMP(timezone=True), default=lambda: datetime.now(timezone.utc)
     )
     updated_at: Mapped[datetime] = mapped_column(
-        "updated_at", pg.TIMESTAMP, default=datetime.utcnow, onupdate=datetime.utcnow
+        "updated_at", pg.TIMESTAMP(timezone=True), default=datetime.now(timezone.utc), onupdate=datetime.now(timezone.utc)
     )
     post_id: Mapped[int] = mapped_column(
         pg.INTEGER,
         ForeignKey("posts.id"),
         nullable=False,
     )
+    
+    #Relationship
     post: Mapped["PostModel"] = relationship(back_populates="images")
 
 

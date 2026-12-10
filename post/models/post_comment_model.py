@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 class PostCommentModel(Base):
     __tablename__ = "post_comments"
-    __table_args__ = {"extend_existing": True}
+  
 
     id: Mapped[int] = mapped_column(
         pg.INTEGER,
@@ -32,10 +32,10 @@ class PostCommentModel(Base):
     )
     comment: Mapped[str] = mapped_column("comment", pg.TEXT(), nullable=False)
     created_at: Mapped[datetime] = mapped_column(
-        "created_at", pg.TIMESTAMP, default=datetime.utcnow
+        "created_at", pg.TIMESTAMP(timezone=True), default=lambda: datetime.now(timezone.utc)
     )
     updated_at: Mapped[datetime] = mapped_column(
-        "updated_at", pg.TIMESTAMP, default=datetime.utcnow, onupdate=datetime.utcnow
+        "updated_at", pg.TIMESTAMP(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=datetime.utcnow
     )
     post_id: Mapped[int] = mapped_column(
         pg.INTEGER,
@@ -52,6 +52,8 @@ class PostCommentModel(Base):
         ForeignKey("user_accounts.id"),
         nullable=False,
     )
+    
+    #Relationship
     post: Mapped["PostModel"] = relationship(back_populates="comments")
     post_maker: Mapped["UserModel"] = relationship(
         back_populates="post_comments",

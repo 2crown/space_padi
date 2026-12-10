@@ -103,6 +103,7 @@ class UserLifestylePreferencesModel(Base):
         nullable=False,
         unique=True,
     )
+    
     user_account: Mapped["UserModel"] = relationship(
         back_populates="lifestyle_preference", foreign_keys=[user_account_id]
     )
