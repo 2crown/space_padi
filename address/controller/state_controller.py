@@ -6,16 +6,11 @@ from address.schemas.local_government_area_schema import LocalGovernmentAreaSche
 from sqlalchemy import select, asc
 from address.models.zone_model import ZoneModel
 from datetime import datetime
-from sqlalchemy.orm import selectinload
 
 class StateController:
 
     async def index(self, session:AsyncSession):
-        statement = select(
-            (StateModel)
-            ).options(
-                selectinload(StateModel.local_government_areas)
-                ).order_by(asc(StateModel.name))
+        statement = select(StateModel).order_by(asc(StateModel.name))
 
         result = await session.execute(statement=statement)
         return result.scalars().all()

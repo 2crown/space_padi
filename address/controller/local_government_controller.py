@@ -4,13 +4,19 @@ from address.models.local_government_model import LGAModel
 from address.schemas.local_government_area_schema import (
     LocalGovernmentAreaSchema, CreateLocalGovernmentAreaSchema, UpdateLGASchema)
 from sqlalchemy import select, asc
+from sqlalchemy.orm import selectinload
 from address.models.zone_model import ZoneModel
 
 
 class LocalGovernmentController:
 
-    async def index(self, session: AsyncSession):
-        statement= select(LGAModel).order_by(asc(LGAModel.id))
+    async def index(self, state_id: int, session: AsyncSession):
+        statement = (
+            select(LGAModel)
+            .options(selectinload(LGAModel.state))
+            .where(LGAModel.state_id == state_id)
+            .order_by(asc(LGAModel.id))
+        )
         result = await session.execute(statement=statement)
         result = result.scalars().all()
 

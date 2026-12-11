@@ -13,7 +13,7 @@ state_router = APIRouter(prefix='/api/states')
 controller = StateController()
 
 
-@state_router.get("/")
+@state_router.get("/", response_model=List[StateResponseSchema])
 async def index(session: AsyncSession = Depends(get_session)):
     _states = await controller.index(session=session)
     return _states

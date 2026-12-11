@@ -20,6 +20,8 @@ from address.models.state_model import StateModel
 from address.models.local_government_model import LGAModel
 from user.models.user_lifestyle_prefrences_model import UserLifestylePreferencesModel
 
+from lib.authentication import _authenticate_and_issue_token
+
 class UserController:
 
     async def index(self, session:AsyncSession):
@@ -51,15 +53,26 @@ class UserController:
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="Default 'user' role is not configured",
             )
+        password = user_data_dict["password"]
 
         user_data_dict["hashed_password"] = hash_password(user_data_dict["password"])
         user_data_dict.pop("password")
         user_data_dict.pop("password_confirmation")
         new_user = UserModel(**user_data_dict)
+        
         new_user.roles.append(user_role)
         session.add(new_user)
         await session.commit()
-        return new_user
+        await session.refresh(new_user)
+        
+        result = await _authenticate_and_issue_token(
+            email=new_user.email,
+            password=password,
+            session=session
+            
+        )
+        
+        return result
 
     async def update(self, user_id:int, update_data: UpdateUserSchema, session:AsyncSession):
         user_to_update = await self.show(user_id, session)

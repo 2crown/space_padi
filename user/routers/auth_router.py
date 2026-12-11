@@ -38,67 +38,7 @@ from user.schemas.user import UserResponseSchema
 auth_router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 
-async def _authenticate_and_issue_token(
-    email: str,
-    password: str,
-    session: AsyncSession,
-) -> LoginResponseSchema:
-
-    statement = (
-        select(UserModel)
-        .options(
-            selectinload(UserModel.roles),
-            selectinload(UserModel.addresses)
-            )
-        .where(UserModel.email == email)
-    )
-
-    result = await session.execute(statement=statement)
-
-    user = result.scalar_one_or_none()
-
-    if (
-        user is None
-        or user.hashed_password is None
-        or len(password) > 225
-        or len(password) < 8
-        or not verify_password(password, user.hashed_password)
-    ):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect email or password",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-
-    if not is_password_hashed(user.hashed_password):
-        user.hashed_password = hash_password(password)
-
-    roles = sorted({role.name for role in user.roles})
-    user_response = LoginUserResponseSchema.model_validate(
-        {
-            **UserResponseSchema.model_validate(
-                user,
-                from_attributes=True,
-            ).model_dump(),
-            "roles": roles,
-        }
-    )
-
-    token_id = uuid4()
-    user.active_access_token_id = token_id
-    await session.commit()
-
-    return LoginResponseSchema(
-        access_token=create_access_token(
-            str(user.id),
-            user.email,
-            roles,
-            token_id=token_id,
-        ),
-        token_type="bearer",
-        user=user_response,
-    )
-
+from lib.authentication import _authenticate_and_issue_token
 
 @auth_router.post("/login", response_model=LoginResponseSchema)
 async def login(

@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "predev": "node -e \"require('node:fs').rmSync('public/sw.js', { force: true })\"",
     "dev": "next dev --webpack",
     "build": "next build --webpack",
     "start": "next start",

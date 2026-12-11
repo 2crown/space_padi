@@ -17,6 +17,7 @@ from user.models.user_financial_information_model import (
 from user.models.user_onboarding_model import UserOnboardingStateModel
 from user.models.user_personal_info_model import UserPersonalInfoModel
 from user.services.user_onboarding_service import (
+    get_onboarding_step_data,
     previous_onboarding_step,
     save_onboarding_step,
     submit_onboarding,
@@ -96,6 +97,30 @@ def test_saving_personal_address_creates_records_and_advances():
     assert session.commit_count == 1
     assert sum(isinstance(item, UserPersonalInfoModel) for item in session.added) == 1
     assert sum(isinstance(item, UserAddressModel) for item in session.added) == 1
+
+
+def test_reading_personal_address_includes_saved_lga_state():
+    personal = SimpleNamespace(telephone="+2348012345678", DOB="1995-03-14")
+    address = SimpleNamespace(
+        street="10 Example Street",
+        city="Lagos",
+        lga_id=17,
+        is_primary=True,
+    )
+    session = FakeSession([personal, address, 6])
+    user = cast(UserModel, SimpleNamespace(id=42))
+
+    result = asyncio.run(
+        get_onboarding_step_data(
+            "personal_address",
+            cast(AsyncSession, session),
+            user,
+        )
+    )
+
+    assert result is not None
+    assert result["state_id"] == 6
+    assert result["lga_id"] == 17
 
 
 def test_saving_later_stage_before_current_is_rejected():

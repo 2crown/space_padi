@@ -2,10 +2,12 @@ import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 
 interface AuthState {
   accessToken: string | null;
+  isHydrated: boolean;
 }
 
 const initialState: AuthState = {
   accessToken: null,
+  isHydrated: false,
 };
 
 const authSlice = createSlice({
@@ -14,12 +16,22 @@ const authSlice = createSlice({
   reducers: {
     setAccessToken(state, action: PayloadAction<string>) {
       state.accessToken = action.payload;
+      state.isHydrated = true;
+    },
+    hydrateAccessToken(state, action: PayloadAction<string | null>) {
+      state.accessToken = action.payload;
+      state.isHydrated = true;
     },
     clearAccessToken(state) {
       state.accessToken = null;
+      state.isHydrated = true;
     },
   },
 });
 
-export const { clearAccessToken, setAccessToken } = authSlice.actions;
+export const {
+  clearAccessToken,
+  hydrateAccessToken,
+  setAccessToken,
+} = authSlice.actions;
 export default authSlice.reducer;

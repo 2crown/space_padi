@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio.session import AsyncSession
 from database import get_session
 from user.controller.user_controller import UserController
 from lib.authentication import get_current_user
-
+from user.schemas.auth import LoginResponseSchema
 from user.models.user_account_model import UserModel
 
 from user.schemas.user_address import CreateUserAddressSchema
@@ -26,8 +26,8 @@ async def index(session: AsyncSession = Depends(get_session), current_user: User
     users = await controller.index(session=session)
     return users 
 
-@user_router.post("/", status_code=status.HTTP_201_CREATED)
-async def store(user_data:CreateUserSchema, session: AsyncSession = Depends(get_session), current_user: UserModel = Depends(get_current_user)):
+@user_router.post("/", status_code=status.HTTP_201_CREATED, response_model=LoginResponseSchema)
+async def store(user_data:CreateUserSchema, session: AsyncSession = Depends(get_session))->LoginResponseSchema:
     response = await controller.store(user_data=user_data, session=session)
     return response
 

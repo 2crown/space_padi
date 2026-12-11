@@ -20,6 +20,7 @@ export const onboardingFormSchema = z.object({
     DOB: z.iso.date().or(z.literal("")).optional(),
     street: z.string().max(225).optional(),
     city: z.string().max(225).optional(),
+    state_id: z.number().int().positive().optional(),
     lga_id: z.number().int().positive().optional(),
     is_primary: z.boolean().optional(),
     cooking_habit: enumWithEmpty([
@@ -167,6 +168,13 @@ export const onboardingFields: Record<OnboardingStepId, OnboardingField[]> = {
     { name: "DOB", label: "Date of birth", type: "date", required: true },
     { name: "street", label: "Street address", type: "text", required: true },
     { name: "city", label: "City", type: "text", required: true },
+    {
+      name: "state_id",
+      label: "State",
+      type: "select",
+      required: true,
+      options: [],
+    },
     {
       name: "lga_id",
       label: "Local government area",
@@ -414,12 +422,13 @@ export const onboardingStepTitles: Record<OnboardingStepId, string> = {
   student_details: "Student details",
 };
 
+
 export function getStepSchema(step: OnboardingStepId) {
   return onboardingFormSchema.superRefine((values, context) => {
     const required = onboardingFields[step]
       .filter((field) => field.required)
       .map((field) => field.name);
-
+      
     for (const field of required) {
       const value = values[field];
       if (value === undefined || value === null || value === "") {

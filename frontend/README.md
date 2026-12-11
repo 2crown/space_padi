@@ -12,6 +12,11 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
+Development startup removes any production-generated service worker, and the
+app unregisters a previously installed worker on the next page load. Service
+worker registrations are origin-specific, so use the same host consistently
+(`localhost` or `127.0.0.1`).
+
 Set `NEXT_PUBLIC_FASTAPI_BASE_URL` to the FastAPI server origin. The local
 default is `http://localhost:8000`; copy `.env.example` to `.env.local` to
 override it. Configure FastAPI's `DEV_CLIENT_URL` as `http://localhost:3000` so

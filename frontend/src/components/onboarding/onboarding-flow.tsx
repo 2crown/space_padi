@@ -20,21 +20,27 @@ import {
   type OnboardingFormValues,
   type OnboardingStepId,
 } from "@/lib/onboarding-schema";
-import { clearAccessToken, setAccessToken } from "@/lib/store/auth-slice";
+import {
+  clearAccessToken,
+  hydrateAccessToken,
+  setAccessToken,
+} from "@/lib/store/auth-slice";
 import {
   onboardingApi,
   useGetLocalGovernmentAreasQuery,
   useGetOnboardingStateQuery,
   useGetOnboardingStepQuery,
+  useGetStatesQuery,
   useLoginMutation,
   usePreviousOnboardingStepMutation,
   useSaveOnboardingStepMutation,
   useSubmitOnboardingMutation,
 } from "@/lib/store/api";
 import { useAppDispatch, useAppSelector } from "@/lib/store/hooks";
+import Link from "next/link";
 
 const loginSchema = z.object({
-  email: z.string().email("Enter a valid email address."),
+  email: z.email("Enter a valid email address."),
   password: z.string().min(8, "Password must be at least 8 characters."),
 });
 
@@ -42,6 +48,19 @@ type LoginValues = z.infer<typeof loginSchema>;
 
 function isOnboardingStep(value: string | undefined): value is OnboardingStepId {
   return onboardingSteps.some((step) => step === value);
+}
+
+function getLgaPlaceholder(
+  hasSelectedState: boolean,
+  isFetching: boolean,
+): string {
+  if (!hasSelectedState) {
+    return "Select a state first";
+  }
+  if (isFetching) {
+    return "Loading local government areas...";
+  }
+  return "Select an option";
 }
 
 function getErrorMessage(error: unknown): string {
@@ -181,6 +200,7 @@ function LoginForm() {
           {isSubmitting || loginResult.isLoading ? "Signing in..." : "Sign in"}
         </Button>
       </form>
+      <p className="">Haven&apos;t register? <Link href={'/register'}><Button variant={"link"}>Register now</Button></Link></p>
     </section>
   );
 }
@@ -190,11 +210,17 @@ function StageField({
   options,
   register,
   error,
+  disabled = false,
+  emptyOptionLabel,
+  onStateChange,
 }: {
   field: OnboardingField;
   options?: { label: string; value: string }[];
   register: UseFormRegister<OnboardingFormValues>;
   error?: string;
+  disabled?: boolean;
+  emptyOptionLabel?: string;
+  onStateChange?: () => void;
 }) {
   const commonClass =
     "min-h-11 w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[invalid=true]:border-destructive";
@@ -228,17 +254,21 @@ function StageField({
           id={`field-${field.name}`}
           {...register(
             field.name,
-            field.name === "lga_id"
+            field.name === "lga_id" || field.name === "state_id"
               ? {
                   setValueAs: (value: string) =>
                     value === "" ? undefined : Number(value),
+                  ...(field.name === "state_id"
+                    ? { onChange: onStateChange }
+                    : {}),
                 }
               : { setValueAs: (value: string) => value || undefined },
           )}
+          disabled={disabled}
           aria-invalid={Boolean(error)}
           className={commonClass}
         >
-          <option value="">Select an option</option>
+          <option value="">{emptyOptionLabel ?? "Select an option"}</option>
           {(options ?? field.options ?? []).map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
@@ -278,27 +308,27 @@ function StageField({
 export function OnboardingFlow() {
   const dispatch = useAppDispatch();
   const accessToken = useAppSelector((state) => state.auth.accessToken);
-  const [authReady, setAuthReady] = useState(false);
+  const authHydrated = useAppSelector((state) => state.auth.isHydrated);
   const [actionError, setActionError] = useState<string | null>(null);
   const [isSubmitted, setIsSubmitted] = useState(false);
 
   useEffect(() => {
     const savedToken = window.localStorage.getItem("space-padi-access-token");
-    if (savedToken) {
-      dispatch(setAccessToken(savedToken));
-    }
-    setAuthReady(true);
+    dispatch(hydrateAccessToken(savedToken));
   }, [dispatch]);
 
   const stateQuery = useGetOnboardingStateQuery(undefined, {
-    skip: !authReady || !accessToken,
-  });
-  const lgaQuery = useGetLocalGovernmentAreasQuery(undefined, {
-    skip: !authReady || !accessToken,
+    skip: !authHydrated || !accessToken,
   });
   const activeStep = isOnboardingStep(stateQuery.currentData?.current_step)
     ? stateQuery.currentData.current_step
     : null;
+  const statesQuery = useGetStatesQuery(undefined, {
+    skip:
+      !authHydrated ||
+      !accessToken ||
+      activeStep !== "personal_address",
+  });
   const stepQuery = useGetOnboardingStepQuery(
     activeStep ?? onboardingSteps[0],
     { skip: !accessToken || activeStep === null },
@@ -316,16 +346,27 @@ export function OnboardingFlow() {
     defaultValues: getStepDefaults(activeStep ?? onboardingSteps[0]),
     mode: "onTouched",
   });
+  const selectedStateId = form.watch("state_id");
+  const hasSelectedState =
+    typeof selectedStateId === "number" && selectedStateId > 0;
+  const lgaQuery = useGetLocalGovernmentAreasQuery(selectedStateId ?? 0, {
+    skip:
+      !authHydrated ||
+      !accessToken ||
+      activeStep !== "personal_address" ||
+      !hasSelectedState,
+  });
+  const resetForm = form.reset;
 
   useEffect(() => {
     if (!activeStep || !stepQuery.currentData) {
       return;
     }
-    form.reset({
+    resetForm({
       ...getStepDefaults(activeStep),
       ...(stepQuery.currentData.data ?? {}),
     });
-  }, [activeStep, form.reset, stepQuery.currentData]);
+  }, [activeStep, resetForm, stepQuery.currentData]);
 
   const signOut = () => {
     window.localStorage.removeItem("space-padi-access-token");
@@ -341,7 +382,7 @@ export function OnboardingFlow() {
     setActionError(null);
     const payload = Object.fromEntries(
       Object.entries(values)
-        .filter(([, value]) => value !== undefined)
+        .filter(([key, value]) => key !== "state_id" && value !== undefined)
         .map(([key, value]) => [key, value === "" ? null : value]),
     );
 
@@ -389,7 +430,7 @@ export function OnboardingFlow() {
     }
   };
 
-  if (!authReady) {
+  if (!authHydrated) {
     return <LoadingPanel message="Preparing your secure session..." />;
   }
 
@@ -499,16 +540,25 @@ export function OnboardingFlow() {
 
   const stepIndex = state.required_steps.indexOf(activeStep);
   const fields = onboardingFields[activeStep].map((field) => {
-    if (field.name !== "lga_id") {
-      return field;
+    if (field.name === "state_id") {
+      return {
+        ...field,
+        options: (statesQuery.currentData ?? []).map((state) => ({
+          label: state.name,
+          value: String(state.id),
+        })),
+      };
     }
-    return {
-      ...field,
-      options: (lgaQuery.data ?? []).map((lga) => ({
-        label: lga.name,
-        value: String(lga.id),
-      })),
-    };
+    if (field.name === "lga_id") {
+      return {
+        ...field,
+        options: (lgaQuery.currentData ?? []).map((lga) => ({
+          label: lga.name,
+          value: String(lga.id),
+        })),
+      };
+    }
+    return field;
   });
   const fieldErrors = form.formState.errors;
 
@@ -560,7 +610,7 @@ export function OnboardingFlow() {
             aria-label="Onboarding progress"
           >
             <div
-              className="h-full rounded-full bg-primary transition-all"
+              className="h-full rounded-full bg-green-500 transition-all"
               style={{
                 width: `${Math.min(
                   (state.completed_steps.length / state.required_steps.length) *
@@ -582,6 +632,10 @@ export function OnboardingFlow() {
           <LoadingPanel message="Loading saved answers..." />
         ) : stepQuery.error ? (
           <Alert>{getErrorMessage(stepQuery.error)}</Alert>
+        ) : activeStep === "personal_address" && statesQuery.isError ? (
+          <Alert>
+            {`Could not load states: ${getErrorMessage(statesQuery.error)}`}
+          </Alert>
         ) : activeStep === "personal_address" && lgaQuery.isError ? (
           <Alert>
             {`Could not load local government areas: ${getErrorMessage(lgaQuery.error)}`}
@@ -606,6 +660,24 @@ export function OnboardingFlow() {
                     field={field}
                     register={form.register}
                     error={errorText}
+                    disabled={
+                      field.name === "lga_id" &&
+                      (!hasSelectedState || lgaQuery.isFetching)
+                    }
+                    emptyOptionLabel={
+                      field.name === "lga_id"
+                        ? getLgaPlaceholder(
+                            hasSelectedState,
+                            lgaQuery.isFetching,
+                          )
+                        : undefined
+                    }
+                    onStateChange={() =>
+                      form.setValue("lga_id", undefined, {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                      })
+                    }
                   />
                 </div>
               );

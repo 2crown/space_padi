@@ -8,16 +8,30 @@ export default function Home() {
         <h1 className="mt-3 text-3xl font-semibold tracking-tight">
           Find your next shared space.
         </h1>
-        <p className="mt-4 max-w-xl text-muted-foreground">
-          Create your profile in a few short steps. Your progress is saved as
-          you go, so you can come back and finish later.
+
+
+        <div className="">
+          <p className="mt-4 max-w-xl text-muted-foreground">
+          Register to search available spaces and space paddies.
         </p>
         <Link
           className="mt-8 inline-flex h-11 items-center justify-center rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-          href="/onboarding"
+          href="/register"
         >
-          Start onboarding
+          Register
         </Link>
+        </div>
+        <div className="">
+          <p className="mt-4 max-w-xl text-muted-foreground">
+            Create your profile in a few short steps.
+          </p>
+          <Link
+            className="mt-8 inline-flex h-11 items-center justify-center rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            href="/onboarding"
+          >
+            Start onboarding
+          </Link>
+        </div>
       </section>
     </main>
   );

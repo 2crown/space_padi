@@ -17,8 +17,8 @@ lga_router = APIRouter(prefix="/api/lgas")
 controller = LocalGovernmentController()
 
 @lga_router.get("/", response_model=Union[List[LocalGovernmentAreaSchema], None])
-async def index(session:AsyncSession=Depends(get_session)):
-    data = await controller.index(session=session)
+async def index(state_id: int, session: AsyncSession = Depends(get_session)):
+    data = await controller.index(state_id=state_id, session=session)
 
     if data is None:
         return HTTPException(status_code=status.HTTP_404_NOT_FOUND)

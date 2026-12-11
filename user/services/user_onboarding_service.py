@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from address.models.local_government_model import LGAModel
 from user.models.additional_preferences_model import UserAdditionalPreferencesModel
 from user.models.living_preferences_model import UserLivingPreferencesModel
 from user.models.social_and_personal_preferences_model import (
@@ -508,11 +509,21 @@ async def get_onboarding_step_data(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Personal and primary address data are incomplete.",
             )
+        lga_state_result = await session.execute(
+            select(LGAModel.state_id).where(LGAModel.id == address.lga_id)
+        )
+        state_id = lga_state_result.scalar_one_or_none()
+        if state_id is None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="The saved local government area no longer exists.",
+            )
         return {
             "telephone": personal.telephone,
             "DOB": personal.DOB,
             "street": address.street,
             "city": address.city,
+            "state_id": state_id,
             "lga_id": address.lga_id,
             "is_primary": address.is_primary,
         }

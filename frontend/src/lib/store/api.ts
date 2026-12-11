@@ -6,6 +6,7 @@ import {
 
 import type { OnboardingFormValues, OnboardingStepId } from "@/lib/onboarding-schema";
 
+
 interface AxiosBaseQueryArgs {
   url: string;
   method?: Method;
@@ -59,6 +60,12 @@ export interface LocalGovernmentArea {
   name: string;
   code: string;
   state_id: number;
+}
+
+export interface StateOption {
+  id: number;
+  name: string;
+  code: string;
 }
 
 function getAccessToken(state: unknown): string | null {
@@ -127,6 +134,22 @@ export const onboardingApi = createApi({
         data: credentials,
       }),
     }),
+    register: builder.mutation<LoginResponse, {
+      email:string, 
+      first_name:string, 
+      middle_name: string, 
+      last_name:string, 
+      password:string, 
+      password_confirmation:string
+    }>({
+      query: (payload) => ({
+        url: "/api/users",
+        method: "POST",
+        data: payload
+      })
+
+    }),
+
     getOnboardingState: builder.query<OnboardingState, void>({
       query: () => ({ url: "/api/onboarding" }),
       providesTags: ["OnboardingState"],
@@ -162,9 +185,17 @@ export const onboardingApi = createApi({
       }),
       invalidatesTags: ["OnboardingState"],
     }),
-    getLocalGovernmentAreas: builder.query<LocalGovernmentArea[], void>({
-      query: () => ({ url: "/api/lgas/" }),
-      providesTags: ["LocalGovernmentAreas"],
+    getStates: builder.query<StateOption[], void>({
+      query: () => ({ url: "/api/states/" }),
+    }),
+    getLocalGovernmentAreas: builder.query<LocalGovernmentArea[], number>({
+      query: (stateId) => ({
+        url: "/api/lgas/",
+        params: { state_id: stateId },
+      }),
+      providesTags: (_result, _error, stateId) => [
+        { type: "LocalGovernmentAreas", id: stateId },
+      ],
     }),
   }),
 });
@@ -173,7 +204,9 @@ export const {
   useGetLocalGovernmentAreasQuery,
   useGetOnboardingStateQuery,
   useGetOnboardingStepQuery,
+  useGetStatesQuery,
   useLoginMutation,
+  useRegisterMutation,
   usePreviousOnboardingStepMutation,
   useSaveOnboardingStepMutation,
   useSubmitOnboardingMutation,
