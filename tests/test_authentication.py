@@ -179,7 +179,7 @@ def test_new_users_receive_the_user_role():
         UserController().store(user_data, cast(AsyncSession, session))
     )
 
-    assert new_user.roles == [user_role]
+    assert cast(UserModel, session.added[0]).roles == [user_role]
     assert session.added == [new_user]
     assert session.commit_count == 1
 
@@ -317,11 +317,12 @@ def test_json_login_returns_role_bearing_access_token(monkeypatch):
 
     assert response.token_type == "bearer"
     assert response.user.email == user.email
-    assert response.user.roles == ["administrator", "tenant"]
-    assert response.model_dump()["user"]["roles"][0] == "administrator"
+    user_roles = response.model_dump()["user"]["roles"]
+    assert user_roles == ["administrator", "tenant"]
+    assert user_roles[0] == "administrator"
     claims = decode_access_token(response.access_token)
     assert claims["sub"] == "42"
-    assert claims["roles"] == response.user.roles
+    assert claims["roles"] == user_roles
     assert claims["jti"] == str(user.active_access_token_id)
     assert session.commit_count == 1
 

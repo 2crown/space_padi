@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 class DocumentType(str, Enum):
     voters_card = 'voter card'
-    national_identification_card= 'national identificaton card'
+    national_identification_number= 'national identificaton number'
     divers_licence = 'driver licence'
     national_passport = 'national passport'
     international_passport = 'international passport'
@@ -25,7 +25,7 @@ class DocumentType(str, Enum):
 
 class UserVrificatioDocumentModel(Base):
     __tablename__ = "user_verification_documents"
-    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True, index=True)
+    id: Mapped[int] = mapped_column(primary_key=True,nullable=False, autoincrement=True, index=True)
     public_id: Mapped[UUID] = mapped_column(
             pg.UUID,
             index=True,
@@ -35,10 +35,10 @@ class UserVrificatioDocumentModel(Base):
         )  
     
 
-    document_type: Mapped[str] = mapped_column(pg.ENUM(DocumentType), nullable=True)
-    user_national_identification_number: Mapped[int] = mapped_column('user_national_identification_number', pg.NUMERIC, nullable=False)
+    document_type: Mapped[str] = mapped_column(pg.ENUM(DocumentType), nullable=True, index=True)
+    national_identification_number: Mapped[int] = mapped_column('national_identification_number', pg.VARCHAR(), nullable=False)
     document_number: Mapped[int] = mapped_column('document_number', pg.NUMERIC, nullable=False)
-    background_check_consent: Mapped[bool] = mapped_column('background_check_consent', pg.BOOLEAN, nullable=True, default=False)
+    background_check_consent: Mapped[bool] = mapped_column('background_check_consent', pg.BOOLEAN, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(
             "created_at", pg.TIMESTAMP(timezone=True), default=lambda: datetime.now(timezone.utc)
         )
@@ -55,12 +55,14 @@ class UserVrificatioDocumentModel(Base):
     document_image_id: Mapped[int] = mapped_column(
         pg.INTEGER,
         ForeignKey("user_image_urls.id"),
-        nullable=False
+        nullable=False,
+        index=True
     )
     user_passport_photograph_id: Mapped[int] = mapped_column(
         pg.INTEGER,
         ForeignKey("user_image_urls.id"),
-        nullable=False
+        nullable=False,
+        index=True
     )
     user_account: Mapped["UserModel"] = relationship(
         back_populates="verification_documents"

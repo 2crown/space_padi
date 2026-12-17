@@ -1,24 +1,23 @@
 "use client";
-import { useRegisterMutation } from "@/lib/store/api";
+import { useRegisterMutation } from "@/lib/store/auth-api";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import Link from "next/link";
-
+import { useRouter } from "next/navigation";
 
 import {
   useForm,
   type SubmitHandler,
-
 } from "react-hook-form";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
+import { setAuthenticatedCookie } from "@/lib/auth-cookie";
 
 import {
-
+  ACCESS_TOKEN_STORAGE_KEY,
   setAccessToken,
 } from "@/lib/store/auth-slice";
-
-import { useDispatch } from "react-redux";
+import { useAppDispatch } from "@/lib/store/hooks";
 
 
 const registerSchema = z.object({
@@ -87,7 +86,8 @@ function Alert({ children }: { children: string }) {
   );
 }
 const RegisterForm = () => {
-  const dispatch = useDispatch();
+  const dispatch = useAppDispatch();
+  const router = useRouter();
   const [register, registerResult] = useRegisterMutation();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const {
@@ -112,18 +112,20 @@ const RegisterForm = () => {
     try {
       const response = await register(payload).unwrap();
       window.localStorage.setItem(
-        "space_padi_access-token",
+        ACCESS_TOKEN_STORAGE_KEY,
         response.access_token,
       );
+      setAuthenticatedCookie();
       dispatch(setAccessToken(response.access_token));
+      router.replace("/dashboard");
     } catch (error: unknown) {
       setErrorMessage(getErrorMessage(error));
     }
   };
   return (
-    <section className="nax-w-md rounded-2xl border bg-card p-6 shadow-sm sm:p-8 ">
+    <section className="mx-auto w-full max-w-2xl rounded-2xl border bg-card p-6 shadow-sm sm:p-8 ">
       <div className="mb-6">
-        <p className="text-sm font-medium text-primary">Space Padi</p>
+        <Link href={"/"} className="text-sm font-medium text-primary">Space Padi</Link>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight">
           Register to continue
         </h1>
@@ -135,7 +137,7 @@ const RegisterForm = () => {
       <form className="space-y-5" onSubmit={handleSubmit(onSubmit)} noValidate>
         <div className="grid grid-cols-1 md:grid-cols-2 space-y-4 gap-4">
           <div className="space-y-2">
-            <label htmlFor="first_name" className="text-sm font-medium">
+            <label htmlFor="middle_name" className="text-sm font-medium">
               First Name <span className="text-destructive">*</span>
             </label>
             <input
@@ -205,12 +207,12 @@ const RegisterForm = () => {
           </div>
 
           <div className="space-y-2">
-            <label className="text-sm font-medium" htmlFor="login-password">
+            <label className="text-sm font-medium" htmlFor="register-password">
               Password <span className="text-destructive">*</span>
             </label>
             <input
               id="register-password"
-              autoComplete="current-password"
+              autoComplete="new-password"
               type="password"
               {...hookRegister("password")}
               aria-invalid={Boolean(errors.password)}
@@ -224,12 +226,12 @@ const RegisterForm = () => {
           </div>
 
           <div className="space-y-2">
-            <label className="text-sm font-medium" htmlFor="login-password">
+            <label className="text-sm font-medium" htmlFor="password-confirmation">
               Password Confirmation <span className="text-destructive">*</span>
             </label>
             <input
-              id="register-password"
-              autoComplete="current-password"
+              id="password-confirmation"
+              autoComplete="new-password"
               type="password"
               {...hookRegister("password_confirmation")}
               aria-invalid={Boolean(errors.password_confirmation)}
@@ -249,11 +251,11 @@ const RegisterForm = () => {
           type="submit"
           disabled={isSubmitting || registerResult.isLoading}
         >
-          {isSubmitting || registerResult.isLoading ? "Submittting..." : "Submit"}
+          {isSubmitting || registerResult.isLoading ? "Registering..." : "Create account"}
         </Button>
       </form>
-      <div className="">
-        Already have an account? <Link href={'/onboarding'}><Button variant={'link'}>Login</Button></Link>
+      <div className="text-base mt-4">
+        Already have an account? <Link href={"/onboarding"}><Button variant={"link"} className="text-blue-500">Login</Button></Link>
       </div>
     </section>
   );

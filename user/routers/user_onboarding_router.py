@@ -15,6 +15,7 @@ from user.services.user_onboarding_service import (
     get_onboarding_step_data,
     previous_onboarding_step,
     save_onboarding_step,
+    start_onboarding_edit,
     submit_onboarding,
 )
 
@@ -28,6 +29,16 @@ async def read_onboarding_state(
 ) -> OnboardingStateResponse:
     return OnboardingStateResponse.model_validate(
         await get_onboarding_state(session, current_user)
+    )
+
+
+@onboarding_router.post("/edit", response_model=OnboardingStateResponse)
+async def start_onboarding_edit_route(
+    current_user: UserModel = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+) -> OnboardingStateResponse:
+    return OnboardingStateResponse.model_validate(
+        await start_onboarding_edit(session, current_user)
     )
 
 

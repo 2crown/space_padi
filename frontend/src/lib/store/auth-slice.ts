@@ -1,5 +1,7 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 
+export const ACCESS_TOKEN_STORAGE_KEY = "space-padi-access-token";
+
 interface AuthState {
   accessToken: string | null;
   isHydrated: boolean;

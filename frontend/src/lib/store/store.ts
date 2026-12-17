@@ -1,16 +1,16 @@
 import { configureStore } from "@reduxjs/toolkit";
 
 import authReducer from "@/lib/store/auth-slice";
-import { onboardingApi } from "@/lib/store/api";
+import { baseApi } from "@/lib/store/api";
 
 export function makeStore() {
   return configureStore({
     reducer: {
       auth: authReducer,
-      [onboardingApi.reducerPath]: onboardingApi.reducer,
+      [baseApi.reducerPath]: baseApi.reducer,
     },
     middleware: (getDefaultMiddleware) =>
-      getDefaultMiddleware().concat(onboardingApi.middleware),
+      getDefaultMiddleware().concat(baseApi.middleware),
   });
 }
 

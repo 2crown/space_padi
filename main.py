@@ -83,7 +83,7 @@ async def lifespan(app:FastAPI):
 
 
 app = FastAPI(
-    title='Splice',
+    title='Space Padi',
     version='0.1.0',
     lifespan=lifespan,
 )
@@ -98,7 +98,7 @@ app.include_router(onboarding_router)
 app.include_router(lga_router)
 app.include_router(role_router) 
 
-client_url = os.environ.get("DEV_CLIENT_URL")
+client_url = os.environ.get("CLIENT_URL")
 origins = [
     f"{client_url}",
 ]

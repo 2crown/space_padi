@@ -32,7 +32,7 @@ from uuid import uuid4
 load_dotenv()
 
 JWT_ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 30 * 2 * 24
+ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24 * 30
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/token", auto_error=False)
 password_context = CryptContext(
     schemes=["bcrypt_sha256", "bcrypt"],
@@ -187,6 +187,7 @@ async def require_admin(
             detail="Administrator role required",
         )
     return current_user
+
 
 
 

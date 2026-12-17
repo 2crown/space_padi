@@ -10,7 +10,10 @@ state records progress and is separate from the profile data.
 - `GET /api/onboarding/steps/{step_id}` returns saved data for a stage, or `null`
   when it has not been saved.
 - `PUT /api/onboarding/steps/{step_id}` validates and saves the current stage,
-  then advances to the next required stage.
+  then advances to the next required stage. It creates a stage record when
+  missing and updates the existing record when editing.
+- `POST /api/onboarding/edit` reopens a completed profile at the first stage
+  without deleting saved data.
 - `POST /api/onboarding/previous` moves back one stage without deleting saved data.
 - `POST /api/onboarding/submit` marks onboarding complete once all required
   stages have been saved.
@@ -34,8 +37,10 @@ Every `PUT` request body contains that stage's fields directly. For example:
 ```
 
 Saving a stage updates the matching profile records, so users can return to a
-previous stage and revise their answers. The final submit endpoint only marks
-the onboarding state complete; it does not create duplicate profile records.
+previous stage and revise their answers. A completed profile can be reopened
+with the edit endpoint; users can then revise and resubmit it. The final submit
+endpoint only marks the onboarding state complete; it does not create duplicate
+profile records.
 
 Apply the database migration before deploying:
 

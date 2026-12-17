@@ -11,24 +11,20 @@ class Base(DeclarativeBase):
 
 load_dotenv()
 
-# Fix 1: Correct name, no blank default, must be async driver
-DATABASE_URL = os.getenv(
-    "SPACE_PADI_DATABASE_URL",
-    "postgresql+asyncpg://postgres:postgres@localhost:5432/super_class_db"
-)
+DATABASE_URL = os.getenv("SPACE_PADI_DATABASE_URL", "")
+
 database_url = make_url(DATABASE_URL)
 if database_url.drivername.startswith("postgresql"):
     database_url = database_url.set(drivername="postgresql+asyncpg")
 
-# Fix 2: Use create_async_engine directly, NOT AsyncEngine(create_engine(...))
+
 async_engine = create_async_engine(
     database_url,
     echo=True
     
 )
 
-# Fix 3: Use async_sessionmaker, not sync sessionmaker
-# This is the one your IDE was flagging
+
 AsyncSessionLocal = async_sessionmaker(
     bind=async_engine,
     class_=AsyncSession,
@@ -40,7 +36,7 @@ AsyncSessionLocal = async_sessionmaker(
 
 
 async def init_db():
-    # Fix 4: Import ALL models here, or create_all will skip missing tables
+    # Import ALL models here, or create_all will skip missing tables
     # Import inside function to avoid circular imports
     
     # Add every other model here:
@@ -53,7 +49,7 @@ async def init_db():
         
 
 async def get_session() -> AsyncGenerator[AsyncSession, None]:
-    # Fix 5: Reuse AsyncSessionLocal, don't create a new sessionmaker each call
+    
     async with AsyncSessionLocal() as session:
         try:
             yield session

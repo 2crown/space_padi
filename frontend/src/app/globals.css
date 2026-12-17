@@ -128,3 +128,9 @@
     @apply font-sans;
   }
 }
+
+@keyframes shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}

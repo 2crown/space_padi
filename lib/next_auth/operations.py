@@ -19,4 +19,4 @@ def check_expiry(exp: int, cur_time: int | float | None = None):
     if cur_time is None:
         cur_time = time.time()
     if exp <= cur_time:
-        raise TokenExpiredException(403, "Token Expired")
+        raise TokenExpiredException(403, "Token has Expired")

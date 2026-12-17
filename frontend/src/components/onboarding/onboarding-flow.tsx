@@ -10,6 +10,11 @@ import {
 import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  clearAuthenticatedCookie,
+  setAuthenticatedCookie,
+} from "@/lib/auth-cookie";
 import {
   getStepDefaults,
   getStepSchema,
@@ -21,23 +26,29 @@ import {
   type OnboardingStepId,
 } from "@/lib/onboarding-schema";
 import {
+  ACCESS_TOKEN_STORAGE_KEY,
   clearAccessToken,
   hydrateAccessToken,
   setAccessToken,
 } from "@/lib/store/auth-slice";
+import { useLoginMutation } from "@/lib/store/auth-api";
+import { baseApi } from "@/lib/store/api";
 import {
   onboardingApi,
-  useGetLocalGovernmentAreasQuery,
   useGetOnboardingStateQuery,
   useGetOnboardingStepQuery,
-  useGetStatesQuery,
-  useLoginMutation,
   usePreviousOnboardingStepMutation,
   useSaveOnboardingStepMutation,
+  useStartOnboardingEditMutation,
   useSubmitOnboardingMutation,
-} from "@/lib/store/api";
+} from "@/lib/store/onboarding-api";
+import {
+  useGetLocalGovernmentAreasQuery,
+  useGetStatesQuery,
+} from "@/lib/store/locations-api";
 import { useAppDispatch, useAppSelector } from "@/lib/store/hooks";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 const loginSchema = z.object({
   email: z.email("Enter a valid email address."),
@@ -116,6 +127,7 @@ function Alert({ children }: { children: string }) {
 
 function LoginForm() {
   const dispatch = useAppDispatch();
+  const router = useRouter();
   const [login, loginResult] = useLoginMutation();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const {
@@ -132,10 +144,12 @@ function LoginForm() {
     try {
       const response = await login(credentials).unwrap();
       window.localStorage.setItem(
-        "space-padi-access-token",
+        ACCESS_TOKEN_STORAGE_KEY,
         response.access_token,
       );
+      setAuthenticatedCookie();
       dispatch(setAccessToken(response.access_token));
+      router.replace("/dashboard");
     } catch (error: unknown) {
       setErrorMessage(getErrorMessage(error));
     }
@@ -144,7 +158,7 @@ function LoginForm() {
   return (
     <section className="mx-auto w-full max-w-md rounded-2xl border bg-card p-6 shadow-sm sm:p-8">
       <div className="mb-6">
-        <p className="text-sm font-medium text-primary">Space Padi</p>
+        <Link href={"/"} className="text-sm font-medium text-primary">Space Padi</Link>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight">
           Sign in to continue
         </h1>
@@ -200,7 +214,7 @@ function LoginForm() {
           {isSubmitting || loginResult.isLoading ? "Signing in..." : "Sign in"}
         </Button>
       </form>
-      <p className="">Haven&apos;t register? <Link href={'/register'}><Button variant={"link"}>Register now</Button></Link></p>
+      <p className="text-base mt-4">Haven&apos;t registered? <Link href={'/register'}><Button variant={"link"} className="text-blue-700">Register now</Button></Link></p>
     </section>
   );
 }
@@ -211,6 +225,7 @@ function StageField({
   register,
   error,
   disabled = false,
+  loading = false,
   emptyOptionLabel,
   onStateChange,
 }: {
@@ -219,6 +234,7 @@ function StageField({
   register: UseFormRegister<OnboardingFormValues>;
   error?: string;
   disabled?: boolean;
+  loading?: boolean;
   emptyOptionLabel?: string;
   onStateChange?: () => void;
 }) {
@@ -244,12 +260,20 @@ function StageField({
 
   return (
     <div className="space-y-2">
-      <label className="text-sm font-medium" htmlFor={`field-${field.name}`}>
+      <label
+        className="text-sm font-medium"
+        htmlFor={loading ? undefined : `field-${field.name}`}
+      >
         {field.label}
         {field.required && <span className="ml-1 text-destructive">*</span>}
       </label>
 
-      {field.type === "select" ? (
+      {field.type === "select" && loading ? (
+        <div role="status" aria-busy="true">
+          <span className="sr-only">Loading {field.label.toLowerCase()}</span>
+          <Skeleton className="h-11 w-full rounded-lg" />
+        </div>
+      ) : field.type === "select" ? (
         <select
           id={`field-${field.name}`}
           {...register(
@@ -313,7 +337,12 @@ export function OnboardingFlow() {
   const [isSubmitted, setIsSubmitted] = useState(false);
 
   useEffect(() => {
-    const savedToken = window.localStorage.getItem("space-padi-access-token");
+    const savedToken = window.localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY);
+    if (savedToken) {
+      setAuthenticatedCookie();
+    } else {
+      clearAuthenticatedCookie();
+    }
     dispatch(hydrateAccessToken(savedToken));
   }, [dispatch]);
 
@@ -335,6 +364,8 @@ export function OnboardingFlow() {
   );
   const [saveStep, saveStepResult] = useSaveOnboardingStepMutation();
   const [goPrevious, previousResult] = usePreviousOnboardingStepMutation();
+  const [startEditing, startEditingResult] =
+    useStartOnboardingEditMutation();
   const [submitOnboarding, submitResult] = useSubmitOnboardingMutation();
 
   const schema = useMemo(
@@ -369,9 +400,10 @@ export function OnboardingFlow() {
   }, [activeStep, resetForm, stepQuery.currentData]);
 
   const signOut = () => {
-    window.localStorage.removeItem("space-padi-access-token");
+    window.localStorage.removeItem(ACCESS_TOKEN_STORAGE_KEY);
+    clearAuthenticatedCookie();
     dispatch(clearAccessToken());
-    dispatch(onboardingApi.util.resetApiState());
+    dispatch(baseApi.util.resetApiState());
     setIsSubmitted(false);
   };
 
@@ -430,6 +462,23 @@ export function OnboardingFlow() {
     }
   };
 
+  const handleStartEditing = async () => {
+    setActionError(null);
+    try {
+      const updatedState = await startEditing().unwrap();
+      dispatch(
+        onboardingApi.util.updateQueryData(
+          "getOnboardingState",
+          undefined,
+          () => updatedState,
+        ),
+      );
+      setIsSubmitted(false);
+    } catch (error: unknown) {
+      setActionError(getErrorMessage(error));
+    }
+  };
+
   if (!authHydrated) {
     return <LoadingPanel message="Preparing your secure session..." />;
   }
@@ -468,18 +517,30 @@ export function OnboardingFlow() {
         <div className="mx-auto grid size-14 place-items-center rounded-full bg-primary/10 text-2xl text-primary">
           ✓
         </div>
-        <h1 className="text-2xl font-semibold">You’re all set</h1>
+        <h1 className="text-2xl font-semibold">You&apos;re all set</h1>
         <p className="text-sm text-muted-foreground">
           Your Space Padi profile onboarding is complete.
         </p>
-        <Button variant="outline" onClick={signOut}>
-          Sign out
-        </Button>
+        {actionError && <Alert>{actionError}</Alert>}
+        <div className="flex flex-col justify-center gap-3 sm:flex-row">
+          <Button
+            variant="outline"
+            onClick={() => void handleStartEditing()}
+            disabled={startEditingResult.isLoading}
+          >
+            {startEditingResult.isLoading
+              ? "Opening profile..."
+              : "Edit your profile"}
+          </Button>
+          <Button asChild>
+            <Link href="/dashboard">Go to Dashboard</Link>
+          </Button>
+        </div>
       </section>
     );
   }
 
-  if (state.can_submit || state.current_step === "ready_to_submit") {
+  if (state.current_step === "ready_to_submit") {
     return (
       <section className="mx-auto w-full max-w-xl space-y-6 rounded-2xl border bg-card p-6 shadow-sm sm:p-8">
         <div>
@@ -629,7 +690,7 @@ export function OnboardingFlow() {
         noValidate
       >
         {stepQuery.isLoading ? (
-          <LoadingPanel message="Loading saved answers..." />
+          <StepFieldsSkeleton fields={fields} />
         ) : stepQuery.error ? (
           <Alert>{getErrorMessage(stepQuery.error)}</Alert>
         ) : activeStep === "personal_address" && statesQuery.isError ? (
@@ -660,6 +721,10 @@ export function OnboardingFlow() {
                     field={field}
                     register={form.register}
                     error={errorText}
+                    loading={
+                      (field.name === "state_id" && statesQuery.isLoading) ||
+                      (field.name === "lga_id" && lgaQuery.isLoading)
+                    }
                     disabled={
                       field.name === "lga_id" &&
                       (!hasSelectedState || lgaQuery.isFetching)
@@ -718,8 +783,57 @@ export function OnboardingFlow() {
 
 function LoadingPanel({ message }: { message: string }) {
   return (
-    <div className="mx-auto w-full max-w-3xl rounded-2xl border bg-card p-8 text-center text-sm text-muted-foreground shadow-sm">
-      {message}
+    <div
+      className="mx-auto w-full max-w-3xl space-y-5 rounded-2xl border bg-card p-6 shadow-sm sm:p-8"
+      role="status"
+      aria-busy="true"
+      aria-label={message}
+    >
+      <div className="space-y-3">
+        <Skeleton className="h-4 w-36" />
+        <Skeleton className="h-8 w-64" />
+        <Skeleton className="h-4 w-full max-w-lg" />
+      </div>
+      <Skeleton className="h-2 w-full rounded-full" />
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Skeleton className="h-16 w-full" />
+        <Skeleton className="h-16 w-full" />
+        <Skeleton className="h-16 w-full sm:col-span-2" />
+        <Skeleton className="h-16 w-full" />
+      </div>
+      <div className="flex justify-between border-t pt-5">
+        <Skeleton className="h-9 w-24 rounded-lg" />
+        <Skeleton className="h-9 w-36 rounded-lg" />
+      </div>
+    </div>
+  );
+}
+
+function StepFieldsSkeleton({ fields }: { fields: OnboardingField[] }) {
+  return (
+    <div role="status" aria-busy="true">
+      <span className="sr-only">Loading saved answers</span>
+      <div className="grid gap-5 sm:grid-cols-2">
+        {fields.map((field) => (
+          <div
+            key={field.name}
+            className={
+              field.type === "textarea" ||
+              field.type === "checkbox" ||
+              field.name === "lga_id"
+                ? "space-y-2 sm:col-span-2"
+                : "space-y-2"
+            }
+          >
+            <Skeleton className="h-4 w-28" />
+            <Skeleton
+              className={`w-full ${
+                field.type === "textarea" ? "h-24" : "h-11"
+              }`}
+            />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

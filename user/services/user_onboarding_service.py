@@ -75,7 +75,7 @@ async def _get_financial_information(
     )
     return result.scalar_one_or_none()
 
-
+ 
 async def _is_student(session: AsyncSession, user_account_id: int) -> bool:
     financial = await _get_financial_information(session, user_account_id)
     return (
@@ -126,6 +126,27 @@ async def get_onboarding_state(
             status_code=status.HTTP_409_CONFLICT,
             detail="Onboarding state changed concurrently; retry the request.",
         ) from error
+
+    required_steps = await _required_steps(session, current_user.id)
+    return _state_response(state, required_steps)
+
+
+async def start_onboarding_edit(
+    session: AsyncSession, current_user: UserModel
+) -> dict[str, Any]:
+    state = await _get_or_create_state(session, current_user.id)
+    if state.is_complete:
+        state.is_complete = False
+        state.completed_at = None
+        state.current_step = AVAILABLE_STEPS[0]
+        try:
+            await session.commit()
+        except IntegrityError as error:
+            await session.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Onboarding state changed concurrently; retry the request.",
+            ) from error
 
     required_steps = await _required_steps(session, current_user.id)
     return _state_response(state, required_steps)
@@ -339,7 +360,7 @@ async def save_onboarding_step(
     if state.is_complete:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Onboarding is already complete.",
+            detail="Onboarding is already complete. Start editing before saving.",
         )
 
     required_steps = await _required_steps(session, current_user.id)

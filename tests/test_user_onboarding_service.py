@@ -20,6 +20,7 @@ from user.services.user_onboarding_service import (
     get_onboarding_step_data,
     previous_onboarding_step,
     save_onboarding_step,
+    start_onboarding_edit,
     submit_onboarding,
 )
 
@@ -176,6 +177,81 @@ def test_previous_moves_back_without_removing_completed_data():
     assert result["completed_steps"] == ["personal_address"]
 
 
+def test_starting_edit_reopens_onboarding_without_removing_saved_stages():
+    completed_at = datetime.now(timezone.utc)
+    state = UserOnboardingStateModel(
+        user_account_id=42,
+        public_id=uuid4(),
+        current_step="completed",
+        completed_steps=["personal_address", "lifestyle_additional"],
+        is_complete=True,
+        completed_at=completed_at,
+        created_at=datetime.now(timezone.utc),
+        updated_at=datetime.now(timezone.utc),
+    )
+    session = FakeSession([state, None])
+    user = cast(UserModel, SimpleNamespace(id=42))
+
+    result = asyncio.run(
+        start_onboarding_edit(cast(AsyncSession, session), user)
+    )
+
+    assert result["current_step"] == "personal_address"
+    assert result["completed_steps"] == [
+        "personal_address",
+        "lifestyle_additional",
+    ]
+    assert result["is_complete"] is False
+    assert state.completed_at is None
+    assert session.commit_count == 1
+
+
+def test_saving_stage_after_reopening_updates_existing_profile_data():
+    state = UserOnboardingStateModel(
+        user_account_id=42,
+        public_id=uuid4(),
+        current_step="completed",
+        completed_steps=["personal_address", "lifestyle_additional"],
+        is_complete=True,
+        completed_at=datetime.now(timezone.utc),
+        created_at=datetime.now(timezone.utc),
+        updated_at=datetime.now(timezone.utc),
+    )
+    personal = SimpleNamespace(telephone="+2348000000000", DOB="1995-03-14")
+    address = SimpleNamespace(
+        street="Old Street",
+        city="Old City",
+        lga_id=1,
+        is_primary=True,
+    )
+    session = FakeSession([state, None, state, personal, address, None])
+    user = cast(UserModel, SimpleNamespace(id=42))
+    async_session = cast(AsyncSession, session)
+
+    asyncio.run(start_onboarding_edit(async_session, user))
+    result = asyncio.run(
+        save_onboarding_step(
+            "personal_address",
+            {
+                "telephone": "+2348012345678",
+                "DOB": "1995-03-14",
+                "street": "10 Example Street",
+                "city": "Lagos",
+                "lga_id": 1,
+            },
+            async_session,
+            user,
+        )
+    )
+
+    assert personal.telephone == "+2348012345678"
+    assert address.street == "10 Example Street"
+    assert address.city == "Lagos"
+    assert state.is_complete is False
+    assert result["current_step"] == "lifestyle_additional"
+    assert session.commit_count == 2
+
+
 def test_submit_requires_all_steps():
     state = UserOnboardingStateModel(
         user_account_id=42,
@@ -193,7 +269,8 @@ def test_submit_requires_all_steps():
         asyncio.run(submit_onboarding(cast(AsyncSession, session), user))
 
     assert error.value.status_code == 409
-    assert error.value.detail["missing_steps"] == [
+    detail = cast(dict[str, object], error.value.detail)
+    assert detail["missing_steps"] == [
         "lifestyle_additional",
         "living_preferences",
         "social_preferences",
