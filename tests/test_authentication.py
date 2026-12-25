@@ -31,8 +31,8 @@ from roles.role_model import RoleModel, role_users
 from roles.role_routes import role_router
 from user.models.user_account_model import UserModel
 from user.controller.user_controller import UserController
-from user.routers.auth_router import issue_access_token, login
-from user.schemas.auth import LoginRequestSchema
+from user.routers.auth_router import google_login, issue_access_token, login
+from user.schemas.auth import GoogleLoginRequestSchema, LoginRequestSchema
 from user.schemas.user import CreateUserSchema
 
 
@@ -77,15 +77,36 @@ class FakeSession:
         self.commit_count += 1
 
 
+class RegistrationFakeSession(FakeSession):
+    async def refresh(self, instance):
+        self.value = instance
+        instance.id = 42
+        instance.public_id = uuid4()
+        now = datetime.now(timezone.utc)
+        instance.created_at = now
+        instance.updated_at = now
+
+
 class SequencedFakeSession:
     def __init__(self, values):
         self.values = iter(values)
         self.statements = []
         self.commit_count = 0
+        self.added = []
 
     async def execute(self, statement):
         self.statements.append(statement)
         return FakeResult(next(self.values))
+
+    def add(self, value):
+        self.added.append(value)
+
+    async def flush(self):
+        user = self.added[-1]
+        user.id = 42
+        user.public_id = uuid4()
+        user.created_at = datetime.now(timezone.utc)
+        user.updated_at = datetime.now(timezone.utc)
 
     async def commit(self):
         self.commit_count += 1
@@ -165,7 +186,7 @@ def test_role_controller_rejects_missing_role():
 
 def test_new_users_receive_the_user_role():
     user_role = RoleModel(id=1, name="user")
-    session = FakeSession(user_role)
+    session = RegistrationFakeSession(user_role)
     user_data = CreateUserSchema(
         first_name="New",
         middle_name=None,
@@ -175,13 +196,16 @@ def test_new_users_receive_the_user_role():
         password_confirmation="secure-password",
     )
 
-    new_user = asyncio.run(
+    response = asyncio.run(
         UserController().store(user_data, cast(AsyncSession, session))
     )
 
-    assert cast(UserModel, session.added[0]).roles == [user_role]
-    assert session.added == [new_user]
-    assert session.commit_count == 1
+    created_user = cast(UserModel, session.added[0])
+    assert created_user.roles == [user_role]
+    assert response.user.email == user_data.email
+    assert response.user.roles == ["user"]
+    assert decode_access_token(response.access_token)["sub"] == str(created_user.id)
+    assert session.commit_count == 2
 
 
 def _request_with_cookie(cookie_name: str, cookie_value: str) -> Request:
@@ -393,6 +417,108 @@ def test_json_login_rejects_invalid_password(monkeypatch):
 
     assert error.value.status_code == 401
     assert error.value.detail == "Incorrect email or password"
+
+
+def test_google_login_creates_user_from_verified_google_profile(monkeypatch):
+    monkeypatch.setenv("JWT_SECRET", "test-jwt-secret")
+
+    async def verify_google_token(token):
+        assert token == "valid-google-id-token"
+        return {
+            "email": "New.User@example.com",
+            "email_verified": True,
+            "given_name": "New",
+            "family_name": "User",
+            "name": "New User",
+        }
+
+    monkeypatch.setattr(
+        "user.routers.auth_router.verify_google_id_token",
+        verify_google_token,
+    )
+    user_role = RoleModel(id=1, name="user")
+    session = SequencedFakeSession([None, user_role])
+
+    response = asyncio.run(
+        google_login(
+            GoogleLoginRequestSchema(id_token="valid-google-id-token"),
+            cast(AsyncSession, session),
+        )
+    )
+
+    created_user = cast(UserModel, session.added[0])
+    assert created_user.email == "new.user@example.com"
+    assert created_user.first_name == "New"
+    assert created_user.last_name == "User"
+    assert created_user.hashed_password is None
+    assert created_user.roles == [user_role]
+    assert response.user.email == "new.user@example.com"
+    assert decode_access_token(response.access_token)["sub"] == "42"
+    assert session.commit_count == 1
+
+
+def test_google_login_rejects_unverified_email(monkeypatch):
+    async def verify_google_token(_token):
+        return {
+            "email": "user@example.com",
+            "email_verified": False,
+        }
+
+    monkeypatch.setattr(
+        "user.routers.auth_router.verify_google_id_token",
+        verify_google_token,
+    )
+
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(
+            google_login(
+                GoogleLoginRequestSchema(id_token="unverified-google-id-token"),
+                cast(AsyncSession, FakeSession(None)),
+            )
+        )
+
+    assert error.value.status_code == 401
+
+
+def test_google_login_links_verified_email_to_existing_account(monkeypatch):
+    monkeypatch.setenv("JWT_SECRET", "test-jwt-secret")
+
+    async def verify_google_token(_token):
+        return {
+            "email": "existing@example.com",
+            "email_verified": True,
+        }
+
+    monkeypatch.setattr(
+        "user.routers.auth_router.verify_google_id_token",
+        verify_google_token,
+    )
+    existing_user = SimpleNamespace(
+        id=42,
+        public_id=uuid4(),
+        first_name="Existing",
+        middle_name=None,
+        last_name="User",
+        email="existing@example.com",
+        created_at=datetime.now(timezone.utc),
+        updated_at=datetime.now(timezone.utc),
+        hashed_password=hash_password("existing-password"),
+        active_access_token_id=None,
+        roles=[SimpleNamespace(name="tenant")],
+    )
+    session = FakeSession(existing_user)
+
+    response = asyncio.run(
+        google_login(
+            GoogleLoginRequestSchema(id_token="valid-google-id-token"),
+            cast(AsyncSession, session),
+        )
+    )
+
+    assert response.user.id == existing_user.id
+    assert response.user.roles == ["tenant"]
+    assert session.added == []
+    assert session.commit_count == 1
 
 
 def test_nextauth_cookie_and_bearer_token_authenticate_same_user(monkeypatch):

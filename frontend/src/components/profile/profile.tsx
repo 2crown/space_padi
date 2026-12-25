@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { signOut as signOutNextAuth, useSession } from "next-auth/react";
 import {
   ArrowRight,
   Check,
   CircleUserRound,
-  LogOut,
   MapPin,
   Sparkles,
 } from "lucide-react";
@@ -91,12 +91,10 @@ function ProfileSkeleton() {
 export function Profile() {
   const dispatch = useAppDispatch();
   const router = useRouter();
+  const { status: nextAuthStatus } = useSession();
   const accessToken = useAppSelector((state) => state?.auth?.accessToken);
   const authHydrated = useAppSelector((state) => state?.auth?.isHydrated);
-  const testuser = useGetCurrentUserQuery();
-  if (process.env.STAGE === "development") {
-    console.log({ testuser });
-  }
+ 
 
   useEffect(() => {
     const savedToken = window.localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY);
@@ -116,17 +114,18 @@ export function Profile() {
   const [editError, setEditError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (authHydrated && !accessToken) {
-      router.replace("/onboarding");
+    if (authHydrated && !accessToken && nextAuthStatus === "unauthenticated") {
+      router.replace("/login");
     }
-  }, [accessToken, authHydrated, router]);
+  }, [accessToken, authHydrated, nextAuthStatus, router]);
 
   const signOut = () => {
     window.localStorage.removeItem(ACCESS_TOKEN_STORAGE_KEY);
     clearAuthenticatedCookie();
+    void signOutNextAuth({ redirect: false });
     dispatch(clearAccessToken());
     dispatch(baseApi.util.resetApiState());
-    router.replace("/onboarding");
+    router.replace("/login");
   };
 
   const reviewProfile = async () => {
@@ -140,9 +139,11 @@ export function Profile() {
           () => updatedState,
         ),
       );
-      router.push("/onboarding");
+      router.push("/dashboard/onboarding");
     } catch {
-      setEditError("Could not open your profile for editing. Please try again.");
+      setEditError(
+        "Could not open your profile for editing. Please try again.",
+      );
     }
   };
 
@@ -181,17 +182,7 @@ export function Profile() {
 
   return (
     <main className="min-h-screen flex-1 bg-muted/30">
-      <header className="border-b bg-background">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
-          <Link href="/" className="text-lg font-semibold tracking-tight">
-            Space Padi
-          </Link>
-          <Button variant="outline" onClick={signOut}>
-            <LogOut aria-hidden="true" />
-            Sign out
-          </Button>
-        </div>
-      </header>
+    
 
       <div className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6 sm:py-12">
         <section className="flex flex-col justify-between gap-6 rounded-3xl bg-blue-600 px-6 py-8 text-primary-foreground sm:flex-row sm:items-center sm:px-10 sm:py-10">
@@ -313,7 +304,7 @@ export function Profile() {
               </Button>
             ) : (
               <Button asChild className="w-full sm:w-auto">
-                <Link href="/onboarding">
+                <Link href="/dashboard/onboarding">
                   Continue profile setup
                   <ArrowRight aria-hidden="true" />
                 </Link>
@@ -371,7 +362,7 @@ export function Profile() {
                 can be tailored to you.
               </p>
               <Link
-                href="/onboarding"
+                href="/dashboard/onboarding"
                 className="mt-4 inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline"
               >
                 Go to onboarding{" "}

@@ -42,17 +42,28 @@ class UserController:
         if not confirm_password:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Password and password confirmation mismatch",
+                detail="Password and password confirmation mismatch.",
             )
         role_result = await session.execute(
             select(RoleModel).where(RoleModel.name == "user")
         )
+        
+        checkUserExists = await session.execute(select(UserModel).where(UserModel.email == user_data_dict["email"]))
+        userExists = checkUserExists.scalar_one_or_none()
+        
+        if userExists:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Email has been taken"
+            )
+            
         user_role = role_result.scalar_one_or_none()
         if user_role is None:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="Default 'user' role is not configured",
             )
+            
         password = user_data_dict["password"]
 
         user_data_dict["hashed_password"] = hash_password(user_data_dict["password"])

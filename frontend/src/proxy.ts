@@ -1,13 +1,5 @@
-import { NextResponse, type NextRequest } from "next/server";
-
-export function proxy(request: NextRequest) {
-  if (!request.cookies.has("space-padi-authenticated")) {
-    return NextResponse.redirect(new URL("/onboarding", request.url));
-  }
-
-  return NextResponse.next();
-}
+export { auth as proxy } from "@/auth";
 
 export const config = {
-  matcher: ["/dashboard/:path*"],
+  matcher: ["/((?!api/|_next/|favicon.ico|.*\\..*).*)"],
 };

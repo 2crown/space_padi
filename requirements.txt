@@ -16,6 +16,7 @@ python-jose[cryptography]
 passlib[bcrypt]
 cryptography
 python-multipart
+google-auth
 
 # Async HTTP + Websockets (if you need them)
 httpx

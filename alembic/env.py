@@ -65,6 +65,8 @@ from user.models.user_personal_info_model import UserPersonalInfoModel  # noqa: 
 from user.models.user_references_model import UserReferencesModel  # noqa: F401
 from user.models.user_verification_documents import UserVrificatioDocumentModel  # noqa: F401
 from roles.role_model import RoleModel
+from user.models.guest_message_model import GuestMessageModel  # noqa: F401
+from user.models.guest_message_reply_model import GuestMessageReplyModel  # noqa: F401
 
 
 def run_migrations_offline() -> None:

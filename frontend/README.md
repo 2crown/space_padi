@@ -19,10 +19,25 @@ worker registrations are origin-specific, so use the same host consistently
 
 Set `NEXT_PUBLIC_FASTAPI_BASE_URL` to the FastAPI server origin. The local
 default is `http://localhost:8000`; copy `.env.example` to `.env.local` to
-override it. Configure FastAPI's `DEV_CLIENT_URL` as `http://localhost:3000` so
+override it. Configure FastAPI's `CLIENT_URL` as `http://localhost:3000` so
 the browser can make cross-origin requests.
 
-The onboarding UI is available at `/onboarding`. It signs in through
+Google sign-in uses Auth.js (NextAuth). Set `AUTH_GOOGLE_ID`,
+`AUTH_GOOGLE_SECRET`, and `AUTH_SECRET` in the frontend environment, and set
+the same `AUTH_GOOGLE_ID` in the FastAPI environment. Set the FastAPI
+`NEXT_AUTH_SECRET` to the same value as the frontend `AUTH_SECRET`; the API
+uses it to read Auth.js session cookies. Set `NEXTAUTH_URL` to the frontend
+origin. Add this authorized redirect URI to the Google OAuth client:
+
+```text
+http://localhost:3000/api/auth/callback/google
+```
+
+Use the corresponding HTTPS callback URI in production. Google accounts with a
+verified email are linked to an existing Space Padi account or provisioned as
+a new account.
+
+The onboarding UI is available at `/dashboard/onboarding`. It signs in through
 `POST /api/auth/login`, then uses RTK Query with Axios to call the FastAPI
 onboarding endpoints. The access token is stored in browser local storage.
 

@@ -7,8 +7,6 @@ import {
   type SubmitHandler,
   type UseFormRegister,
 } from "react-hook-form";
-import { z } from "zod";
-
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -29,9 +27,7 @@ import {
   ACCESS_TOKEN_STORAGE_KEY,
   clearAccessToken,
   hydrateAccessToken,
-  setAccessToken,
 } from "@/lib/store/auth-slice";
-import { useLoginMutation } from "@/lib/store/auth-api";
 import { baseApi } from "@/lib/store/api";
 import {
   onboardingApi,
@@ -48,14 +44,8 @@ import {
 } from "@/lib/store/locations-api";
 import { useAppDispatch, useAppSelector } from "@/lib/store/hooks";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-
-const loginSchema = z.object({
-  email: z.email("Enter a valid email address."),
-  password: z.string().min(8, "Password must be at least 8 characters."),
-});
-
-type LoginValues = z.infer<typeof loginSchema>;
+import { signOut as signOutNextAuth } from "next-auth/react";
+import LoginForm from "@/components/auth/login";
 
 function isOnboardingStep(value: string | undefined): value is OnboardingStepId {
   return onboardingSteps.some((step) => step === value);
@@ -122,100 +112,6 @@ function Alert({ children }: { children: string }) {
     >
       {children}
     </p>
-  );
-}
-
-function LoginForm() {
-  const dispatch = useAppDispatch();
-  const router = useRouter();
-  const [login, loginResult] = useLoginMutation();
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const {
-    formState: { errors, isSubmitting },
-    handleSubmit,
-    register,
-  } = useForm<LoginValues>({
-    resolver: zodResolver(loginSchema),
-    defaultValues: { email: "", password: "" },
-  });
-
-  const onSubmit: SubmitHandler<LoginValues> = async (credentials) => {
-    setErrorMessage(null);
-    try {
-      const response = await login(credentials).unwrap();
-      window.localStorage.setItem(
-        ACCESS_TOKEN_STORAGE_KEY,
-        response.access_token,
-      );
-      setAuthenticatedCookie();
-      dispatch(setAccessToken(response.access_token));
-      router.replace("/dashboard");
-    } catch (error: unknown) {
-      setErrorMessage(getErrorMessage(error));
-    }
-  };
-
-  return (
-    <section className="mx-auto w-full max-w-md rounded-2xl border bg-card p-6 shadow-sm sm:p-8">
-      <div className="mb-6">
-        <Link href={"/"} className="text-sm font-medium text-primary">Space Padi</Link>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight">
-          Sign in to continue
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Use the account you registered with to save your profile stages.
-        </p>
-      </div>
-
-      <form className="space-y-5" onSubmit={handleSubmit(onSubmit)} noValidate>
-        <div className="space-y-2">
-          <label className="text-sm font-medium" htmlFor="login-email">
-            Email
-          </label>
-          <input
-            id="login-email"
-            autoComplete="email"
-            type="email"
-            {...register("email")}
-            aria-invalid={Boolean(errors.email)}
-            className="h-11 w-full rounded-lg border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          />
-          {errors.email?.message && (
-            <p className="text-sm text-destructive">{errors.email.message}</p>
-          )}
-        </div>
-
-        <div className="space-y-2">
-          <label className="text-sm font-medium" htmlFor="login-password">
-            Password
-          </label>
-          <input
-            id="login-password"
-            autoComplete="current-password"
-            type="password"
-            {...register("password")}
-            aria-invalid={Boolean(errors.password)}
-            className="h-11 w-full rounded-lg border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          />
-          {errors.password?.message && (
-            <p className="text-sm text-destructive">
-              {errors.password.message}
-            </p>
-          )}
-        </div>
-
-        {errorMessage && <Alert>{errorMessage}</Alert>}
-
-        <Button
-          className="h-11 w-full"
-          type="submit"
-          disabled={isSubmitting || loginResult.isLoading}
-        >
-          {isSubmitting || loginResult.isLoading ? "Signing in..." : "Sign in"}
-        </Button>
-      </form>
-      <p className="text-base mt-4">Haven&apos;t registered? <Link href={'/register'}><Button variant={"link"} className="text-blue-700">Register now</Button></Link></p>
-    </section>
   );
 }
 
@@ -402,6 +298,7 @@ export function OnboardingFlow() {
   const signOut = () => {
     window.localStorage.removeItem(ACCESS_TOKEN_STORAGE_KEY);
     clearAuthenticatedCookie();
+    void signOutNextAuth({ redirect: false });
     dispatch(clearAccessToken());
     dispatch(baseApi.util.resetApiState());
     setIsSubmitted(false);

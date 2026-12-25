@@ -3,13 +3,19 @@
 The API accepts either an application Bearer token or an Auth.js/NextAuth
 encrypted session cookie on endpoints that use `get_current_user`.
 
-Configure `NEXT_AUTH_SECRET` to the same secret used by the NextAuth client.
-The app requires a NextAuth secret at startup.
+Configure `NEXT_AUTH_SECRET` to the same secret as the frontend's `AUTH_SECRET`;
+the API uses it to read Auth.js session cookies. The app requires a NextAuth
+secret at startup.
 `NEXTAUTH_SECRET` and `AUTH_SECRET` are also recognized. The application JWT
 uses `JWT_SECRET` when set; otherwise it uses the NextAuth secret. Application
-JWTs currently expire after 30 minutes. Set `NEXTAUTH_URL` to the public
+JWTs currently expire after 30 days. Set `NEXTAUTH_URL` to the public
 NextAuth URL so the API expects the correct secure or non-secure session cookie
 name.
+
+For Google sign-in, configure `AUTH_GOOGLE_ID` on the API to the same Google
+OAuth client ID used by the frontend. Configure FastAPI's `CLIENT_URL` to the
+frontend origin so browser login requests pass CORS checks. The Google login
+endpoint verifies the ID token and requires a verified email address.
 
 Create an API token with `POST /api/auth/token`, sending an
 `application/x-www-form-urlencoded` body with `username` (the account email)

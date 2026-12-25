@@ -134,3 +134,112 @@
     transform: translateX(100%);
   }
 }
+
+.landing-page {
+  background-size: cover;
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+  background-color: rgb(32, 32, 59);
+  background-image: url("/images/landing-bg.jpg");
+}
+
+.ease-out-flex {
+  transition-timing-function: cubic-bezier(0.05, 0.6, 0.4, 0.9);
+}
+
+input:focus ~ label,
+input:not(:placeholder-shown) ~ label {
+  @apply -translate-y-2 text-[10px] leading-4 font-normal;
+}
+
+input:focus ~ label {
+  @apply left-0;
+}
+
+textarea:focus ~ label,
+textarea:not(:placeholder-shown) ~ label {
+  @apply -translate-y-2 text-[10px] leading-4 font-normal;
+}
+
+textarea:focus ~ label {
+  @apply left-0;
+}
+
+.custom-input-container {
+  width: 100%;
+  z-index: 10;
+  position: relative;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+  border: 1px;
+  border-radius: 24px;
+}
+
+.custom-input {
+  padding-top: 1rem;
+  padding-bottom: 0.25;
+  display: block;
+  width: 100%;
+  padding-left: 1rem;
+  padding-right: 1rem;
+  margin-top: 0%;
+  background-color: transparent;
+  border-color: rgb(218, 206, 186);
+  appearance: none;
+  border-radius: 8px;
+  z-index: 10;
+}
+
+.custom-input {
+  @apply pt-3 pb-1 border-2 font-normal text-base ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50;
+}
+textarea {
+  @apply flex min-h-20 w-full rounded-md px-3 pt-6 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50;
+}
+.custom-input:focus {
+  outline: none;
+  right: 0;
+}
+
+.input-error {
+  border: rgba(244, 63, 94);
+}
+
+.input-error {
+  @apply text-sm;
+}
+
+.input-error:focus {
+  border: rgba(244, 63, 94);
+}
+
+.input-label {
+  margin-left: 12px;
+  margin-right: 12px;
+  transition-property: all;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  transition-duration: 300ms;
+  position: absolute;
+  z-index: -10;
+}
+
+.input-label {
+  @apply top-2!;
+}
+
+.input-label-error {
+  color: rgb(244, 63, 94);
+}
+
+.required {
+  color: rgb(244, 63, 94);
+}
+
+.eye {
+  @apply text-gray-400 px-4 focus:outline-none transition-all duration-150 outline-none focus:text-gray-700 absolute right-0 top-3;
+}
+
+.contact-form {
+  @apply grid gap-4 w-full min-w-32 rounded-md max-w-100!;
+}

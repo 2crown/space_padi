@@ -46,6 +46,8 @@ from user.models.user_onboarding_model import UserOnboardingStateModel
 from user.models.user_personal_info_model import UserPersonalInfoModel
 from user.models.user_references_model import UserReferencesModel
 from user.models.user_verification_documents import UserVrificatioDocumentModel
+from user.models.guest_message_model import GuestMessageModel
+from user.models.guest_message_reply_model import GuestMessageReplyModel
 
 from roles.role_model import RoleModel
 
@@ -60,6 +62,7 @@ from address.routers.state_router import state_router
 from user.routers.user_profile_router import spec_router
 from user.routers.user_onboarding_router import onboarding_router
 from address.routers.lga_router import lga_router
+from user.routers.guest_message_router import guest_message_router
 
 
 from roles.role_routes import role_router
@@ -97,6 +100,7 @@ app.include_router(spec_router)
 app.include_router(onboarding_router)
 app.include_router(lga_router)
 app.include_router(role_router) 
+app.include_router(guest_message_router)
 
 client_url = os.environ.get("CLIENT_URL")
 origins = [

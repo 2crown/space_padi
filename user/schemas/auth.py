@@ -10,6 +10,10 @@ class LoginRequestSchema(BaseModel):
     password: str = Field(min_length=8, max_length=225)
 
 
+class GoogleLoginRequestSchema(BaseModel):
+    id_token: str = Field(min_length=1)
+
+
 class LoginUserResponseSchema(UserResponseSchema):
     roles: list[str]
     #addresses: Optional[list[UserAddressResponse]]

@@ -226,6 +226,13 @@ async def _authenticate_and_issue_token(
     if not is_password_hashed(user.hashed_password):
         user.hashed_password = hash_password(password)
 
+    return await _issue_access_token_for_user(user, session)
+
+
+async def _issue_access_token_for_user(
+    user: UserModel,
+    session: AsyncSession,
+) -> LoginResponseSchema:
     roles = sorted({role.name for role in user.roles})
     user_response = LoginUserResponseSchema.model_validate(
         {

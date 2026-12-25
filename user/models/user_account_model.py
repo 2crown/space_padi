@@ -24,6 +24,7 @@ if TYPE_CHECKING:
     from user.models.user_verification_documents import UserVrificatioDocumentModel
     from roles.role_model import RoleModel
     from user.models.indigenous_languages_model import IndigenousLanguagesModel
+    from user.models.guest_message_reply_model import GuestMessageReplyModel
 
 
 class UserModel(Base):
@@ -143,4 +144,8 @@ class UserModel(Base):
     indigenous_languages: Mapped[list["IndigenousLanguagesModel"]] = relationship(
         secondary="user_language_links",
         back_populates="users"
+    )
+    guest_messages: Mapped[list["GuestMessageReplyModel"]] = relationship(
+        foreign_keys="GuestMessageReplyModel.reply_by_id",
+        back_populates="replier"
     )
